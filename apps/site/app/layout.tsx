@@ -12,6 +12,7 @@ export const metadata: Metadata = {
   title: { default: site.title, template: `%s · ${site.name}` },
   description: site.description,
   applicationName: site.name,
+  authors: [{ name: "Zakiego", url: "https://zakiego.com" }],
   alternates: { canonical: "/" },
   openGraph: {
     type: "website",
