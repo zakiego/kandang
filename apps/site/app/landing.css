@@ -72,3 +72,12 @@
 @keyframes enter-rise {
   from { opacity: 0; transform: translateY(8px); }
 }
+
+/* The header goes solid when the reader asks for less transparency. */
+@media (prefers-reduced-transparency: reduce) {
+  .site-header {
+    background-color: #08090a;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
