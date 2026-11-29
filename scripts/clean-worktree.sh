@@ -18,7 +18,7 @@ before="$(du -sk . | cut -f1)"
 
 # Dependency and build folders that an install or build recreates.
 names=(node_modules .output .nitro .tanstack .vite .next .svelte-kit .astro .turbo
-  .source coverage dist .venv __pycache__ .pytest_cache .mypy_cache .ruff_cache)
+  .source out coverage dist .venv __pycache__ .pytest_cache .mypy_cache .ruff_cache)
 
 expr=()
 for n in "${names[@]}"; do
