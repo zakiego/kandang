@@ -145,7 +145,7 @@ export function Name() {
       <div className="mx-auto flex max-w-[1200px] flex-col items-center px-4 py-28 text-center sm:px-6 md:py-40">
         <h2
           id="name"
-          className="text-[32px] leading-9 font-[510] tracking-[-0.022em] text-balance md:text-[56px] md:leading-[60px]"
+          className="text-[clamp(2rem,1.2rem+3.6vw,4rem)] leading-[1.08] font-[510] tracking-[-0.022em] text-balance"
         >
           Kandang is Indonesian for a pen
         </h2>
