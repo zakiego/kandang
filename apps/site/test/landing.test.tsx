@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react"
+import { act, fireEvent, render, screen, within } from "@testing-library/react"
 import { createAgent } from "@ui-sdk/react/agent"
 import { expect, test } from "vitest"
 import Home from "@/app/(home)/page"
@@ -22,6 +22,17 @@ test("the page has one h1 and every section is named", () => {
   for (const name of ["What runs inside can’t get out", "Small and quick", "One endpoint", "Kandang is Indonesian for a pen"]) {
     expect(screen.getByRole("region", { name })).toBeTruthy()
   }
+})
+
+test("the header and footer link to the docs, the changelog and GitHub", () => {
+  render(<Home />)
+  const header = within(screen.getByRole("navigation", { name: "Main" }))
+  expect(header.getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual(["/docs", "https://github.com/zakiego/kandang"])
+
+  const footer = within(screen.getByRole("contentinfo"))
+  expect(footer.getByRole("link", { name: "Zakiego" }).getAttribute("href")).toBe("https://zakiego.com")
+  const nav = within(footer.getByRole("navigation", { name: "Footer" }))
+  expect(nav.getAllByRole("link").map((a) => a.textContent)).toEqual(["Docs", "Changelog", "GitHub ↗"])
 })
 
 test("copy has no em dashes and no trailing period on headings", () => {

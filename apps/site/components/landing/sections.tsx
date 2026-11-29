@@ -44,7 +44,7 @@ function SectionHead({ id, title, children }: { id?: string; title: string; chil
 export function Walls() {
   return (
     <section aria-labelledby="walls" className="border-t border-white/[0.08]">
-      <div className="mx-auto max-w-[1440px] px-6 py-24 md:px-20 md:py-32">
+      <div className="mx-auto max-w-[1200px] px-4 sm:px-6 py-24 md:py-32">
         <SectionHead id="walls" title="What runs inside can’t get out" />
         <ul className="mt-12 md:mt-20">
           {ATTEMPTS.map((a) => (
@@ -70,7 +70,7 @@ export function Walls() {
 export function Numbers() {
   return (
     <section aria-labelledby="numbers" className="border-t border-white/[0.08]">
-      <div className="mx-auto max-w-[1440px] px-6 py-24 md:px-20 md:py-32">
+      <div className="mx-auto max-w-[1200px] px-4 sm:px-6 py-24 md:py-32">
         <SectionHead id="numbers" title="Small and quick">
           Measured on a Mac mini M4.
         </SectionHead>
@@ -96,7 +96,7 @@ export function Numbers() {
 export function Api() {
   return (
     <section aria-labelledby="api" className="border-t border-white/[0.08]">
-      <div className="mx-auto max-w-[1440px] px-6 py-24 md:px-20 md:py-32">
+      <div className="mx-auto max-w-[1200px] px-4 sm:px-6 py-24 md:py-32">
         <SectionHead id="api" title="One endpoint">
           Runs as one small Go service on any Linux host with gVisor.{" "}
           <a
@@ -140,7 +140,7 @@ export function Api() {
 export function Name() {
   return (
     <section aria-labelledby="name" className="border-t border-white/[0.08]">
-      <div className="mx-auto flex max-w-[1440px] flex-col items-center px-6 py-28 text-center md:px-20 md:py-40">
+      <div className="mx-auto flex max-w-[1200px] flex-col items-center px-4 py-28 text-center sm:px-6 md:py-40">
         <h2
           id="name"
           className="text-[32px] leading-9 font-[510] tracking-[-0.022em] text-balance md:text-[56px] md:leading-[60px]"
