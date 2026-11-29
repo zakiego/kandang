@@ -1,8 +1,8 @@
 blank_issues_enabled: false
 contact_links:
-  - name: Report a security issue
+  - name: Report a security vulnerability
     url: https://github.com/zakiego/kandang/security/advisories/new
-    about: Sandbox escapes, limit bypasses and auth issues go here, privately.
-  - name: Docs
+    about: Report it privately, not in a public issue.
+  - name: Documentation
     url: https://kandang.zakiego.com/docs
     about: API, limits and self-hosting.
