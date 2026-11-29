@@ -26,7 +26,7 @@ test("the page has one h1 and every section is named", () => {
 
 test("copy has no em dashes and no trailing period on headings", () => {
   const { container } = render(<Home />)
-  expect(container.textContent).not.toContain("—")
+  expect(container.textContent).not.toContain("\u2014")
   for (const heading of screen.getAllByRole("heading")) {
     expect(heading.textContent?.trim().endsWith(".")).toBe(false)
   }
