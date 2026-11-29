@@ -4,14 +4,17 @@ Kandang runs untrusted code, so sandbox escapes and anything that gets past its 
 
 ## Reporting a vulnerability
 
-Please don't open a public issue. Report it privately through GitHub instead:
+Please don't open a public issue. Report it privately through GitHub: go to the [Security tab](https://github.com/zakiego/kandang/security/advisories/new) and choose "Report a vulnerability". Only the maintainer sees the report.
 
-1. Go to the [Security tab](https://github.com/zakiego/kandang/security) of this repo.
-2. Click "Report a vulnerability" and fill in the form.
+Include what you found, how to reproduce it, and what an attacker could do with it. A proof of concept helps but isn't required. Add the Kandang and `runsc` versions (`GET /health` shows both).
 
-Include what you ran, what you expected, what happened, and the Kandang and `runsc` versions (`GET /health` shows both). A proof of concept helps a lot.
+Test against your own instance, not one someone else runs.
 
-You'll get a reply within 7 days. Once a fix is out, the advisory is published with credit to you, unless you'd rather stay anonymous.
+You'll get a reply within 7 days. Once a fix ships, the advisory is published with credit to you, unless you'd rather stay anonymous.
+
+## Supported versions
+
+Only the latest release gets security fixes. Until the first release is tagged, that's the latest commit on `main`. `GET /health` shows the version you run.
 
 ## Scope
 
@@ -28,7 +31,3 @@ Out of scope:
 - Bugs in gVisor itself. Report those to the [gVisor project](https://github.com/google/gvisor/security).
 - Denial of service by someone who already holds a valid token. The queue and the per-run limits are the defense there.
 - The marketing site and docs, unless they expose something sensitive.
-
-## Supported versions
-
-Only the latest commit on `main` gets fixes.
