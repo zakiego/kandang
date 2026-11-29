@@ -40,6 +40,8 @@ node scripts/release.ts suggest           # the next bump, read from Unreleased
 
 CI (`.github/workflows/ci.yml`) runs the server, site and style checks on every push and PR.
 
+In T3, `t3.json` declares Setup Worktree, Clean Worktree, Site dev, Test and Typecheck. Import the actions in Settings > Projects > Actions.
+
 ## Versions and changelog
 
 - SemVer. The version lives only in the root `package.json` `"version"`. It is `0.0.0` until the first release, which is `0.1.0`.
