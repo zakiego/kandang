@@ -1,14 +1,15 @@
-## What and why
+TL;DR: <!-- one or two sentences on what changes for someone running Kandang -->
 
-<!-- One or two sentences: what this changes and the reason. Link the issue if there is one. -->
+## What changed
 
-## How I checked it
+-
 
-<!-- Commands you ran and what they showed, e.g. go test ./..., a curl against /v1/runs, a screenshot for site changes. -->
+## How I checked
 
-## Checklist
+<!-- Commands you ran and their result, e.g. "go test ./... passes". Before and after screenshots for visible changes. Docs updated if the API, limits or sandbox behavior changed. No secrets, tokens or personal data in the diff. -->
 
-- [ ] `gofmt -l .`, `go vet ./...` and `go test ./...` pass in `apps/server` (server changes)
-- [ ] `pnpm --filter @kandang/site typecheck`, `test` and `build` pass (site changes)
-- [ ] Docs updated if the API, limits or sandbox behavior changed
-- [ ] No secrets, tokens or personal data in the diff
+-
+
+## Changelog
+
+<!-- The line this PR adds under "## Unreleased" in apps/site/content/docs/changelog.mdx, or "None: internal only". -->
