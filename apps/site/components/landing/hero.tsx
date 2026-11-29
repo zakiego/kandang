@@ -3,7 +3,7 @@ import { RunStage } from "./run-stage"
 
 export function Hero() {
   return (
-    <section aria-labelledby="hero" className="mx-auto max-w-[1200px] px-4 sm:px-6 pt-12 pb-24 md:pt-20 md:pb-32">
+    <section aria-labelledby="hero" className="mx-auto max-w-[1200px] px-4 sm:px-6 lg:px-8 pt-12 pb-24 md:pt-20 md:pb-32">
       <h1
         id="hero"
         className="-ml-0.5 max-w-[780px] text-[clamp(2.375rem,1.4rem+4vw,4rem)] leading-[1.05] font-[510] tracking-[-0.022em] text-balance"
