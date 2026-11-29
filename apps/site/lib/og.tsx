@@ -51,6 +51,7 @@ export function ogImage() {
         <div style={{ display: "flex", alignItems: "center", gap: 18 }}>
           <Mark size={52} fg="#f7f8f8" bg="#08090a" />
           <div style={{ fontSize: 36, fontWeight: 600, letterSpacing: "-0.02em" }}>Kandang</div>
+          <div style={{ fontSize: 36, letterSpacing: "-0.02em", color: "#8a8f98" }}>by Zakiego</div>
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 28 }}>
           <div style={{ fontSize: 76, lineHeight: 1.04, fontWeight: 600, letterSpacing: "-0.035em", maxWidth: 940 }}>

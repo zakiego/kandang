@@ -1,0 +1,12 @@
+{
+  "$schema": "https://t3.codes/schema/t3.json",
+  "iconPath": "apps/site/app/icon.svg",
+  "worktreeSubmodules": "none",
+  "scripts": [
+    { "name": "Setup Worktree", "command": "bash scripts/setup-worktree.sh", "icon": "configure", "runOnWorktreeCreate": true, "async": false },
+    { "name": "Clean Worktree", "command": "bash scripts/clean-worktree.sh", "icon": "configure", "runOnSettle": true },
+    { "name": "Site dev", "command": "pnpm dev:site", "icon": "play", "stopOnSettle": true, "previewUrl": "http://localhost:4895" },
+    { "name": "Test", "command": "cd apps/server && go test ./... && cd ../.. && pnpm --filter @kandang/site test", "icon": "test" },
+    { "name": "Typecheck", "command": "cd apps/server && go vet ./... && cd ../.. && pnpm --filter @kandang/site typecheck", "icon": "lint" }
+  ]
+}

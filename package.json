@@ -1,12 +1,16 @@
 {
   "name": "kandang",
+  "version": "0.0.0",
   "private": true,
+  "type": "module",
   "packageManager": "pnpm@12.8.1",
   "engines": {
     "node": ">=24.16.0"
   },
   "scripts": {
     "dev:site": "pnpm --filter @kandang/site dev",
-    "build:site": "pnpm --filter @kandang/site build"
+    "build:site": "pnpm --filter @kandang/site build",
+    "check:style": "bash scripts/check-style.sh",
+    "release": "node scripts/release.ts"
   }
 }

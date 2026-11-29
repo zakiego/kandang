@@ -13,6 +13,9 @@ const jsonLd = {
   url: site.url,
   applicationCategory: "DeveloperApplication",
   operatingSystem: "Linux",
+  image: `${site.url}/opengraph-image`,
+  author: { "@type": "Person", name: "Zakiego", url: "https://zakiego.com" },
+  sameAs: "https://github.com/zakiego/kandang",
 }
 
 export default function Home() {

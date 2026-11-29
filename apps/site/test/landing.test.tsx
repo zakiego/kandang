@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react"
+import { act, fireEvent, render, screen, within } from "@testing-library/react"
 import { createAgent } from "@ui-sdk/react/agent"
 import { expect, test } from "vitest"
 import Home from "@/app/(home)/page"
@@ -24,9 +24,29 @@ test("the page has one h1 and every section is named", () => {
   }
 })
 
+test("the header and footer link to the docs, the changelog and GitHub", () => {
+  render(<Home />)
+  const header = within(screen.getByRole("navigation", { name: "Main" }))
+  expect(header.getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual(["/docs", "https://github.com/zakiego/kandang"])
+
+  const footer = within(screen.getByRole("contentinfo"))
+  expect(footer.getByRole("link", { name: "Zakiego" }).getAttribute("href")).toBe("https://zakiego.com")
+  const nav = within(footer.getByRole("navigation", { name: "Footer" }))
+  expect(nav.getAllByRole("link").map((a) => a.textContent)).toEqual(["Docs", "Changelog", "GitHub ↗"])
+})
+
+test("the closing section offers the docs and self-hosting", () => {
+  render(<Home />)
+  const closing = within(screen.getByRole("region", { name: "Kandang is Indonesian for a pen" }))
+  expect(closing.getAllByRole("link").map((a) => [a.textContent, a.getAttribute("href")])).toEqual([
+    ["Read the docs", "/docs"],
+    ["Host it yourself", "/docs/self-hosting"],
+  ])
+})
+
 test("copy has no em dashes and no trailing period on headings", () => {
   const { container } = render(<Home />)
-  expect(container.textContent).not.toContain("—")
+  expect(container.textContent).not.toContain("\u2014")
   for (const heading of screen.getAllByRole("heading")) {
     expect(heading.textContent?.trim().endsWith(".")).toBe(false)
   }

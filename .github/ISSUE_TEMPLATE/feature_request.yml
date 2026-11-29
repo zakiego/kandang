@@ -1,16 +1,20 @@
 name: Feature request
-description: Suggest a change or something new.
+description: Suggest something Kandang should do.
 labels: [enhancement]
 body:
   - type: textarea
     id: problem
     attributes:
       label: What are you trying to do
-      description: The task your agent is doing and where Kandang gets in the way.
+      description: The problem or the situation, before any solution.
     validations:
       required: true
   - type: textarea
     id: idea
     attributes:
-      label: What you'd like
+      label: What you'd like Kandang to do
       description: How you picture it working. Keep in mind runs have no network and Kandang never holds secrets.
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: What you do today instead

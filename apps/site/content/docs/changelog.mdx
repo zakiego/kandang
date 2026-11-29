@@ -1,0 +1,35 @@
+---
+title: Changelog
+description: Every Kandang release, newest first.
+---
+
+Kandang uses [semantic versioning](https://semver.org). Each release is a git tag `vX.Y.Z` on `main`. `GET /health` shows it.
+
+- While the version starts with `0.`, a minor bump (`0.2.0`) adds features or changes behavior. A patch bump (`0.1.1`) only fixes things.
+- From `1.0.0` on, a major bump means you have to do something when you upgrade, and the release notes say what.
+- Each release groups its changes by feature. Changes that need action from you on upgrade come first, under "Breaking".
+- Each entry ends with the PR that made it. The first release, `0.1.0`, sums up what existed before this changelog did, so its entries have no link.
+
+## Unreleased
+
+### Sandbox
+
+- Added: Every run gets its own gVisor sandbox with no network, a read-only root, a non-root user, no capabilities and its own namespaces.
+- Added: Hard caps per run through cgroup v2: 1 GiB memory with no swap, one CPU, 64 processes inside and a 60 s default, 300 s max timeout.
+- Added: The sandbox image ships Python with numpy, pandas, matplotlib, Pillow, openpyxl, pypdf and python-docx, and charts come out in a dark house style.
+
+### API
+
+- Added: One endpoint, `POST /v1/runs`, guarded by a bearer token, plus an unauthenticated `GET /health`.
+- Added: An MCP server at `POST /mcp` with one `run` tool. Charts come back as images, other files as embedded resources.
+- Added: Input and output files are base64 in JSON. Names are cut to a basename, and output symlinks are never followed.
+- Added: A small queue: 2 runs at once, 10 waiting, then `429` with `Retry-After`.
+
+### Self-hosting
+
+- Added: Scripts in `deploy/` that set up an isolated OrbStack machine, generate the token inside it and install the service.
+- Added: `kandang check` verifies the setup without writing anything.
+
+### Site
+
+- Changed: The landing page links to GitHub and the changelog from its header and footer. ([#9](https://github.com/zakiego/kandang/pull/9))
