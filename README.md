@@ -22,17 +22,7 @@ Kandang never holds a secret. Anything that needs an API key stays in your agent
 
 ## How it works
 
-```
-agent ──POST /v1/runs──▶ kandang (Go, stdlib only)
-                           │ validate, queue, stage /work/in on a tmpfs
-                           │ write an OCI bundle, create a cgroup
-                           ▼
-                         runsc run --network=none   (gVisor sandbox)
-                           │ code runs in /work, writes /work/out
-                           ▼
-                         collect outputs, kill the cgroup, clean up
-agent ◀──exit code, stdout, stderr, files──┘
-```
+![How a Kandang run works: your agent posts to /v1/runs, kandang stages the files and a cgroup, gVisor runs the code with no network, kandang collects the outputs and cleans up, and the agent gets the exit code, stdout, stderr and files back](docs/diagrams/architecture.svg)
 
 Kandang drives `runsc` directly. There's no Docker on the run path and no Docker socket anywhere. The process starts straight inside the run's cgroup (`clone3` with `CLONE_INTO_CGROUP`), so the limits apply from the first instruction. A timeout kills the whole cgroup.
 
