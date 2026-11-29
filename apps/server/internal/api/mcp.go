@@ -134,11 +134,11 @@ func (s *server) mcp(w http.ResponseWriter, r *http.Request) {
 
 	switch req.Method {
 	case "initialize":
-		writeRPCResult(w, req.ID, s.mcpInitialize(req.Params))
+		_ = writeRPCResult(w, req.ID, s.mcpInitialize(req.Params))
 	case "ping":
-		writeRPCResult(w, req.ID, struct{}{})
+		_ = writeRPCResult(w, req.ID, struct{}{})
 	case "tools/list":
-		writeRPCResult(w, req.ID, map[string]any{"tools": []any{s.runToolDef()}})
+		_ = writeRPCResult(w, req.ID, map[string]any{"tools": []any{s.runToolDef()}})
 	case "tools/call":
 		s.mcpCall(w, r.Context(), req)
 	default:
@@ -265,18 +265,18 @@ func (s *server) mcpCall(w http.ResponseWriter, ctx context.Context, req rpcRequ
 		dec := json.NewDecoder(bytes.NewReader(p.Arguments))
 		dec.DisallowUnknownFields()
 		if err := dec.Decode(&args); err != nil {
-			writeRPCResult(w, req.ID, toolError("invalid arguments: "+err.Error()))
+			_ = writeRPCResult(w, req.ID, toolError("invalid arguments: "+err.Error()))
 			return
 		}
 	}
 	p.Arguments = nil
 	if !s.opt.Runner.Status().Ready {
-		writeRPCResult(w, req.ID, toolError(notReadyMessage))
+		_ = writeRPCResult(w, req.ID, toolError(notReadyMessage))
 		return
 	}
 	job, verr := ValidateRun(args, s.opt.Limits)
 	if verr != nil {
-		writeRPCResult(w, req.ID, toolError(verr.message))
+		_ = writeRPCResult(w, req.ID, toolError(verr.message))
 		return
 	}
 	args = RunRequest{}
@@ -291,7 +291,7 @@ func (s *server) mcpCall(w http.ResponseWriter, ctx context.Context, req rpcRequ
 		if aerr.code == "busy" {
 			msg = "kandang is busy: every run slot and waiting place is taken. Try again in about 10 seconds."
 		}
-		writeRPCResult(w, req.ID, toolError(msg))
+		_ = writeRPCResult(w, req.ID, toolError(msg))
 		return
 	}
 	defer release()
