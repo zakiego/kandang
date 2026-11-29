@@ -6,7 +6,7 @@ export function Hero() {
     <section aria-labelledby="hero" className="mx-auto max-w-[1200px] px-4 sm:px-6 pt-12 pb-24 md:pt-20 md:pb-32">
       <h1
         id="hero"
-        className="-ml-0.5 max-w-[780px] text-[38px] leading-[41.8px] font-[510] tracking-[-0.022em] text-balance md:text-[64px] md:leading-[64px]"
+        className="-ml-0.5 max-w-[780px] text-[clamp(2.375rem,1.4rem+4vw,4rem)] leading-[1.05] font-[510] tracking-[-0.022em] text-balance"
       >
         <span className="enter-blur inline-block">A throwaway Linux box</span>{" "}
         <span className="enter-blur inline-block [--delay:80ms]">for your AI agent</span>
