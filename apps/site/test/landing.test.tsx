@@ -35,6 +35,15 @@ test("the header and footer link to the docs, the changelog and GitHub", () => {
   expect(nav.getAllByRole("link").map((a) => a.textContent)).toEqual(["Docs", "Changelog", "GitHub ↗"])
 })
 
+test("the closing section offers the docs and self-hosting", () => {
+  render(<Home />)
+  const closing = within(screen.getByRole("region", { name: "Kandang is Indonesian for a pen" }))
+  expect(closing.getAllByRole("link").map((a) => [a.textContent, a.getAttribute("href")])).toEqual([
+    ["Read the docs", "/docs"],
+    ["Host it yourself", "/docs/self-hosting"],
+  ])
+})
+
 test("copy has no em dashes and no trailing period on headings", () => {
   const { container } = render(<Home />)
   expect(container.textContent).not.toContain("\u2014")

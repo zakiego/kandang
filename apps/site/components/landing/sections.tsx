@@ -1,3 +1,5 @@
+import { Button } from "@ui-sdk/react/button"
+
 const ATTEMPTS = [
   { try: "Open a socket", result: "Network unreachable" },
   { try: "Allocate 2 GB under the 1 GB cap", result: "Killed" },
@@ -150,6 +152,20 @@ export function Name() {
         <p className="mt-4 text-[15px] leading-6 text-muted md:text-[17px]">
           Things go in, results come out, nothing else gets through the walls.
         </p>
+        <div className="mt-10 flex flex-wrap justify-center gap-3">
+          <Button
+            render={<a href="/docs" />}
+            className="inline-flex h-11 items-center rounded-full bg-invert px-5 text-base font-[510] text-ink transition-[background-color,scale] duration-150 ease-[cubic-bezier(.25,.46,.45,.94)] hover:bg-white active:scale-[0.97]"
+          >
+            Read the docs
+          </Button>
+          <Button
+            render={<a href="/docs/self-hosting" />}
+            className="inline-flex h-11 items-center rounded-full px-5 text-base font-[510] text-fg shadow-[inset_0_0_0_1px_rgba(255,255,255,0.14)] transition-[background-color,scale] duration-150 ease-[cubic-bezier(.25,.46,.45,.94)] hover:bg-white/[0.08] active:scale-[0.97]"
+          >
+            Host it yourself
+          </Button>
+        </div>
       </div>
     </section>
   )
