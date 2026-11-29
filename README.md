@@ -2,9 +2,9 @@
 
 A throwaway Linux box for AI agents: run code in a gVisor sandbox, files in, files out.
 
-[Website](https://kandang.zakiego.com) · [Docs](https://kandang.zakiego.com/docs)
+[Website](https://kandang.zakiego.com) · [Docs](https://kandang.zakiego.com/docs) · [Changelog](https://kandang.zakiego.com/docs/changelog)
 
-![Kandang](https://kandang.zakiego.com/opengraph-image)
+![Kandang: a throwaway Linux box for your AI agent](https://kandang.zakiego.com/opengraph-image)
 
 Your agent sends Python or bash plus some input files. Kandang runs them in a fresh gVisor sandbox with no network and sends back stdout, stderr and whatever the code wrote to `/work/out`. The sandbox, its cgroup and its files are gone when the run ends.
 
@@ -121,7 +121,9 @@ go test ./...                      # unit tests, run anywhere without runsc
 
 The integration tests need Linux, root, `runsc` and the rootfs. See `apps/server/README.md` for how to run them in a throwaway machine.
 
-Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md), and report security issues as described in [SECURITY.md](SECURITY.md).
+## Contributing
+
+Bug reports and small fixes are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) has the setup and the conventions, and the [code of conduct](CODE_OF_CONDUCT.md) applies. Report a vulnerability privately, the way [SECURITY.md](SECURITY.md) describes.
 
 ## License
 
