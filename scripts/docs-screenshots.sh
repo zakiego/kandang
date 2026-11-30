@@ -49,8 +49,11 @@ created=""
 cleanup() {
   agent-browser --session "$session" close >/dev/null 2>&1 || true
   if [ -n "$created" ]; then
-    orb delete -f "$name" >/dev/null 2>&1 ||
+    # Warn only when the machine is still there: if `orb create` failed,
+    # there is nothing to delete.
+    if ! orb delete -f "$name" >/dev/null 2>&1 && orb info "$name" >/dev/null 2>&1; then
       echo "docs-screenshots: couldn't delete $name; remove it with: orb delete -f $name" >&2
+    fi
   fi
   rm -rf "$work" || true
 }
