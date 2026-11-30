@@ -1,11 +1,11 @@
 ---
 title: API
-description: One endpoint to run code, and one to check health.
+description: Run code, check health, and what each error means.
 ---
 
 Kandang has three endpoints and no others: `POST /v1/runs`, `GET /health`, and `POST /mcp` for [MCP clients](/docs/mcp).
 
-## Authentication
+## Send the bearer token [#authentication]
 
 `POST /v1/runs` and `POST /mcp` need a bearer token:
 
@@ -15,11 +15,15 @@ Authorization: Bearer <token>
 
 The server reads the token from its token file at start and compares it in constant time. `GET /health` needs no token.
 
+There is one token per server. Get it with `deploy/show-token.sh` ([Self-hosting](/docs/self-hosting)). The scheme name isn't case sensitive. A missing or wrong token gets 401 with `WWW-Authenticate: Bearer realm="kandang"`. Restart the service after changing the token.
+
 ## Run code
 
 ```http
 POST /v1/runs
 ```
+
+Send JSON as UTF-8. Kandang doesn't check `Content-Type`, but send `application/json`. Responses are `application/json` with `Cache-Control: no-store`.
 
 ```json
 {
@@ -30,14 +34,16 @@ POST /v1/runs
 }
 ```
 
-| Field | Type | Notes |
-| --- | --- | --- |
-| `language` | `"python"` or `"bash"` | The code is saved as `/work/main.py` or `/work/main.sh` and run with `python3` or `bash`, with `/work` as the working directory. |
-| `code` | string | Up to 100 KB. |
-| `files` | array, optional | Each item is `{ "name", "content" }`, with the content base64 encoded. Files land in `/work/in`. |
-| `timeoutSec` | number, optional | 60 by default, 300 at most. |
+| Field | Type | Required | Default | Rules |
+| --- | --- | --- | --- | --- |
+| `language` | string | yes | | `"python"` or `"bash"`. The code is saved as `/work/main.py` or `/work/main.sh` and run with `python3` or `bash`, with `/work` as the working directory. |
+| `code` | string | yes | | At most 102,400 bytes (100 KiB). Can't be empty or only whitespace, and can't contain a NUL byte. |
+| `files` | array | no | `[]` | At most 20 files, 15 MiB each and 50 MiB in total, counted after base64 decoding. They land in `/work/in`. |
+| `files[].name` | string | yes | | Cut to its basename (`data/q1.csv` becomes `q1.csv`, and `\` counts as a separator too), then at most 128 bytes. Rejected: empty names, `.`, any `..` element, control characters, and a name another file already uses. |
+| `files[].content` | string | yes | | The file's bytes in standard base64 (`+` and `/`, with `=` padding). An empty string is an empty file. |
+| `timeoutSec` | number | no | 60 | From 0.001 to 300. Fractions are fine, and `0` is rejected. The default and the maximum are server settings, so your server may differ. |
 
-File names are cut to their basename. Empty names, `..`, control characters and names over 128 bytes are rejected.
+Any other field is rejected with `invalid_json`, and so is anything after the JSON object.
 
 ### Response
 
