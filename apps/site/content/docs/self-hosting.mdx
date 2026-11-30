@@ -5,6 +5,10 @@ description: Run Kandang on a Linux host with gVisor, or in an isolated OrbStack
 
 Kandang is one Go binary, `kandang`, that drives `runsc` directly. There's no Docker on the run path and no Docker socket anywhere. It runs on any Linux host with gVisor and cgroup v2. On a Mac it runs inside an isolated OrbStack machine that can't see the Mac's files.
 
+<Callout type="warn" title="Keep it on a private network">
+  Kandang runs code for anyone who has the token, and it speaks plain HTTP. Keep it behind your own network boundary, never on the open internet.
+</Callout>
+
 ## What you need
 
 | You need | Why |
@@ -112,6 +116,15 @@ kandang check     # verify runsc, cgroup v2, the rootfs and the token file (writ
 kandang version   # print the version
 ```
 
+## Security and the token
+
+- One token guards the whole server. There are no scopes and no per-client tokens. The token file must be mode 0600 or stricter and hold at least 32 characters. It's read once at start, so restart the service after changing it. The token is never set through an environment variable.
+- Kandang has no TLS. A client on another computer needs your own reverse proxy or tunnel with TLS in front of it.
+- By default it listens on every interface (`:8080`). On a host with a public address, set `KANDANG_LISTEN=127.0.0.1:8080`.
+- `GET /health` needs no token and shows the Kandang and gVisor versions.
+- Runs have no network at all. The firewall rule is a second wall for the machine itself: it drops outbound traffic to private, shared (`100.64.0.0/10`) and link-local ranges, so code that ever got out of a sandbox still couldn't reach your LAN. The service doesn't start without `nftables.service`.
+- The OrbStack machine is isolated: it can't see the Mac's files or reach other machines and host ports.
+
 ## Why it runs as root
 
-The service creates cgroups, mounts a tmpfs per run and starts `runsc`, so it runs as root. The systemd unit adds the hardening that doesn't break `runsc`: `NoNewPrivileges`, `ProtectSystem=strict` with only `/var/lib/kandang` and `/sys/fs/cgroup` writable, `PrivateTmp`, `ProtectHome`, kernel module, log and clock protection, and a memory cap for Kandang itself.
+The service creates cgroups, mounts a tmpfs per run and starts `runsc`, so it runs as root. The systemd unit adds the hardening that doesn't break `runsc`: `NoNewPrivileges`, `ProtectSystem=strict` with only `/var/lib/kandang/state` and `/sys/fs/cgroup` writable (the shared rootfs stays read-only for Kandang too), `PrivateTmp`, `ProtectHome`, kernel module, log and clock protection, and a memory cap for Kandang itself.
