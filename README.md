@@ -42,18 +42,20 @@ Kandang drives `runsc` directly. There's no Docker on the run path and no Docker
 
 You need an Apple silicon Mac with [OrbStack](https://orbstack.dev), Docker (OrbStack's is fine) and Go (the version in `apps/server/go.mod`). Kandang runs in an isolated OrbStack machine that can't see the Mac's files. For a plain Linux host, see [Self-hosting](https://kandang.zakiego.com/docs/self-hosting).
 
+`machine-setup.sh` creates the isolated machine, installs runsc and generates the token. `deploy.sh` builds the binary and the sandbox image and starts the service. `show-token.sh` prints the bearer token, in a terminal only.
+
 ```bash
 git clone https://github.com/zakiego/kandang && cd kandang
-deploy/machine-setup.sh            # create the isolated machine, install runsc, generate the token
-deploy/deploy.sh                   # build the binary and the sandbox image, start the service
-deploy/show-token.sh               # print the bearer token (in a terminal only)
+deploy/machine-setup.sh
+deploy/deploy.sh
+deploy/show-token.sh
 ```
 
-Then, in the same terminal:
+Then, in the same terminal, set the URL and read the token. `read` waits for you: paste the token and press Enter.
 
 ```bash
 export KANDANG_URL=http://kandang.orb.local:8080
-read -rs KANDANG_TOKEN && export KANDANG_TOKEN   # paste the token, then Enter
+read -rs KANDANG_TOKEN && export KANDANG_TOKEN
 ```
 
 Send a run:
@@ -111,18 +113,20 @@ Keep the API on a private network. It runs code for anyone with the token, so pu
 
 ## Development
 
+The unit tests run anywhere, without `runsc`:
+
 ```bash
 cd apps/server
 gofmt -l .
 go vet ./...
-go test ./...                      # unit tests, run anywhere without runsc
+go test ./...
 ```
 
-To work on the website:
+To work on the website, which starts at http://localhost:4895:
 
 ```bash
 pnpm install
-pnpm dev:site                      # http://localhost:4895
+pnpm dev:site
 ```
 
 The integration tests need Linux, root, `runsc` and the rootfs. See `apps/server/README.md` for how to run them in a throwaway machine.

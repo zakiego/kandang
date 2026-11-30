@@ -15,9 +15,11 @@ export KANDANG_URL=http://kandang.orb.local:8080
 
 `kandang` is the OrbStack machine's name. If you gave the deploy scripts another name, use that name in front of `.orb.local`. This address only works on the Mac that runs OrbStack. To let an agent on another computer reach Kandang, put your own reverse proxy or tunnel with TLS in front of it. Kandang speaks plain HTTP and should never face the internet directly.
 
+Then read the token into the second one. The first line prints the token, in a terminal only. The second waits for you: paste the token and press Enter. Nothing is echoed or saved to shell history.
+
 ```bash
-deploy/show-token.sh     # prints the token, in a terminal only
-read -rs KANDANG_TOKEN   # paste it and press Enter. Nothing is echoed or saved to shell history
+deploy/show-token.sh
+read -rs KANDANG_TOKEN
 export KANDANG_TOKEN
 ```
 

@@ -122,20 +122,20 @@ There are no other endpoints.
 
 ## Tests
 
-Unit tests run anywhere, macOS included, without `runsc`:
+Unit tests run anywhere, macOS included, without `runsc`. `gofmt -l .` prints nothing when the code is formatted.
 
 ```bash
 cd apps/server
-gofmt -l .        # prints nothing
+gofmt -l .
 go vet ./...
 go test ./...
 ```
 
-The integration tests run real jobs through the real runner (a pandas chart, a 2 GB allocation, a fork loop, a busy loop, a socket connect, files in and out, two runs at once). They need Linux, root, `runsc` and the rootfs, so run them in a throwaway isolated OrbStack machine:
+The integration tests run real jobs through the real runner (a pandas chart, a 2 GB allocation, a fork loop, a busy loop, a socket connect, files in and out, two runs at once). They need Linux, root, `runsc` and the rootfs, so run them in a throwaway isolated OrbStack machine, where `deploy.sh` unpacks the rootfs:
 
 ```bash
 deploy/machine-setup.sh kandang-it
-deploy/deploy.sh kandang-it          # unpacks the rootfs into the machine
+deploy/deploy.sh kandang-it
 cd apps/server
 CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go test -c -tags integration -o /tmp/kandang-it.test ./internal/sandbox
 orb -m kandang-it -u root bash -c 'cat > /root/kandang-it.test && chmod 755 /root/kandang-it.test' < /tmp/kandang-it.test

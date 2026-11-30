@@ -98,27 +98,37 @@ Use a host or VM that does nothing else. Kandang runs as root and creates cgroup
 
 You need Linux with cgroup v2 and the `memory`, `pids` and `cpu` controllers, [`runsc`](https://gvisor.dev/docs/user_guide/install/) on `PATH`, nftables, uid and gid 10001 free, and Go and Docker on the machine you build on.
 
+Build the server and put it where the unit expects it:
+
 ```bash
-# 1. Build the server and put it where the unit expects it
 cd apps/server
 CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=$(git describe --tags --always)" -o kandang ./cmd/kandang
 sudo install -D -m 0755 kandang /opt/kandang/bin/kandang
 cd ../..
+```
 
-# 2. Build the sandbox image and unpack it as the rootfs
+Build the sandbox image and unpack it as the rootfs:
+
+```bash
 docker build -t kandang-sandbox image/
 cid=$(docker create kandang-sandbox true)
 sudo mkdir -p /var/lib/kandang/rootfs
 docker export "$cid" | sudo tar -x --numeric-owner -C /var/lib/kandang/rootfs
 sudo rm -f /var/lib/kandang/rootfs/.dockerenv
 docker rm "$cid"
+```
 
-# 3. The state dir and the token
+Make the state dir and the token:
+
+```bash
 sudo install -d -m 0700 /etc/kandang /var/lib/kandang/state
 sudo chmod 0711 /var/lib/kandang
 sudo sh -c 'umask 077; head -c 32 /dev/urandom | base64 | tr "+/" "-_" | tr -d "=\n" > /etc/kandang/token'
+```
 
-# 4. Check, then install and start the unit
+Check, then install and start the unit:
+
+```bash
 sudo /opt/kandang/bin/kandang check
 sudo install -m 0644 deploy/kandang.service /etc/systemd/system/kandang.service
 sudo systemctl daemon-reload
@@ -167,11 +177,9 @@ This replaces the whole file, so list every setting you've changed, not only the
 
 ## Run the kandang command [#commands]
 
-```bash
-kandang serve     # start the HTTP server
-kandang check     # verify runsc, cgroup v2, the rootfs and the token file (writes nothing)
-kandang version   # print the version
-```
+- `kandang serve` starts the HTTP server.
+- `kandang check` verifies runsc, cgroup v2, the rootfs and the token file, and writes nothing.
+- `kandang version` prints the version.
 
 In the OrbStack machine the binary is `/opt/kandang/bin/kandang` and isn't on `PATH`:
 
@@ -198,10 +206,12 @@ On Linux, run the same `journalctl` command with `sudo`. There's one JSON line p
 
 ## Upgrade Kandang
 
+`machine-setup.sh` updates the unit and the firewall rule. `deploy.sh` updates the binary and the image, then restarts the service.
+
 ```bash
 git pull
-deploy/machine-setup.sh      # the unit and the firewall rule
-deploy/deploy.sh             # the binary and the image, then a restart
+deploy/machine-setup.sh
+deploy/deploy.sh
 ```
 
 Run both, in that order: `deploy.sh` alone doesn't pick up a changed unit or firewall rule. The restart stops any run in flight, and its client sees a dropped connection. The service is enabled, so it comes back when the machine starts, and leftovers from a crash are removed at the next start.
@@ -216,16 +226,20 @@ orb -m kandang -u root bash -c 'apt-get update && apt-get install -y --only-upgr
 
 `deploy/deploy.sh` keeps the previous sandbox image, in a folder named `rootfs-` plus the deploy time. It doesn't keep the previous binary. Replace `rootfs-OLDER` and `OLDER-COMMIT` below with the ones you want.
 
+To go back to the previous image, list them, then point the link at the older one:
+
 ```bash
-# back to the previous image: list them, then point the link at the older one
 orb -m kandang -u root bash -c 'cd /var/lib/kandang && ls -d rootfs-2*Z'
 orb -m kandang -u root bash -c 'cd /var/lib/kandang && ln -sfn rootfs-OLDER rootfs.next && mv -T rootfs.next rootfs && systemctl restart kandang'
-
-# back to an older server: check out that commit and deploy again
-git checkout OLDER-COMMIT && deploy/deploy.sh
 ```
 
-The first two lines repeat the swap `deploy.sh` does and haven't been run on their own.
+These two lines repeat the swap `deploy.sh` does and haven't been run on their own.
+
+To go back to an older server, check out that commit and deploy again:
+
+```bash
+git checkout OLDER-COMMIT && deploy/deploy.sh
+```
 
 ## Rotate the token
 

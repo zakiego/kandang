@@ -15,21 +15,28 @@ On macOS the server builds and its unit tests run, but it can't start a sandbox:
 
 ## Before you open a PR
 
+The server. `gofmt -l .` should print nothing:
+
 ```bash
-# the server
 cd apps/server
-gofmt -l .        # should print nothing
+gofmt -l .
 go vet ./...
 go test ./...
 cd ../..
+```
 
-# the site
+The site:
+
+```bash
 pnpm install
 pnpm --filter @kandang/site typecheck
 pnpm --filter @kandang/site test
 pnpm --filter @kandang/site build
+```
 
-# style and release
+Style and release:
+
+```bash
 bash scripts/check-style.sh
 node scripts/release.ts check
 ```
