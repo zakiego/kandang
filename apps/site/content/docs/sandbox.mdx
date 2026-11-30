@@ -34,6 +34,8 @@ Every run gets its own gVisor sandbox: a user-space kernel that sits in front of
 | `/tmp` | 256 MB tmpfs inside the sandbox |
 | `/work` | 512 MB tmpfs per run |
 | Concurrency | 2 runs at once and 10 waiting, then `429 busy` |
+| Large requests | 2 in flight with a body over 1 MiB (as many as run slots), then `429 busy`. A request without `Content-Length` counts as large |
+| Request and response time | 2 minutes to send the request, 2 minutes to read the response |
 
 ## Charts
 

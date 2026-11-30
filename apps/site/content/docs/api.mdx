@@ -86,6 +86,19 @@ A run killed for memory has exit code 137, and `stderr` ends with `[kandang] sto
 
 Only top-level regular files in `/work/out` come back: at most 10, at most 15 MiB each, in name order. Kandang looks at the first 1000 entries and names at most 100 dropped ones. If the code removes `/work/out`, `files` is empty and nothing is reported.
 
+## How long a request takes [#timing]
+
+The request stays open for the whole run. There is no run id to poll.
+
+| Phase | Limit |
+| --- | --- |
+| Sending the request | 10 s for the headers, 2 minutes for the whole request |
+| Waiting for a run slot | No limit |
+| The run | `timeoutSec`, counted from the moment the sandbox starts |
+| Reading the response | 2 minutes. Past that the body is cut off and the JSON won't parse |
+
+Set your client's timeout above the wait you can accept plus `timeoutSec`. Closing the connection cancels the request: it leaves the line, or the sandbox is killed if the run had started.
+
 ## Check health [#health]
 
 ```http

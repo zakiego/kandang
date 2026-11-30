@@ -147,6 +147,8 @@ A run that fails is still a result, with `isError: true`:
 {"jsonrpc":"2.0","id":4,"result":{"content":[{"type":"text","text":"{\"exitCode\":1,\"timedOut\":false,\"durationMs\":109,\"peakMemoryMb\":19.6,\"stdout\":\"\",\"stderr\":\"made-up failure\\n\",\"stdoutTruncated\":false,\"stderrTruncated\":false,\"files\":[]}"}],"isError":true}}
 ```
 
+A run can take up to 300 s plus the wait for a slot. If your client's tool-call timeout is shorter, raise it. See [how long a request takes](/docs/api#timing).
+
 ## Errors
 
 A run that exits non-zero or times out is a result with `isError: true`, so the model sees that it failed and can read stderr. Bad arguments, a busy queue (try again in about 10 seconds) and a sandbox that isn't ready are `isError` results too, with the reason as text. Only an unknown tool or malformed params are JSON-RPC errors.
