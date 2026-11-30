@@ -4,6 +4,9 @@ A throwaway Linux box for AI agents: run code in a gVisor sandbox, files in, fil
 
 [Website](https://kandang.zakiego.com) · [Docs](https://kandang.zakiego.com/docs) · [Changelog](https://kandang.zakiego.com/docs/changelog)
 
+> [!NOTE]
+> Kandang is experimental and still early. Things may change between releases, so don't make it your only sandbox yet.
+
 ![Kandang: a throwaway Linux box for your AI agent](https://kandang.zakiego.com/opengraph-image)
 
 Your agent sends Python or bash plus some input files. Kandang runs them in a fresh gVisor sandbox with no network and sends back stdout, stderr and whatever the code wrote to `/work/out`. The sandbox, its cgroup and its files are gone when the run ends.

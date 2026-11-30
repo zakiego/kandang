@@ -3,6 +3,10 @@ title: Overview
 description: Run untrusted Python or bash for your agent in a fresh gVisor sandbox.
 ---
 
+<Callout type="info" title="Experimental">
+  Kandang is still early. Things may change between releases, so don't make it your only sandbox yet.
+</Callout>
+
 Kandang is a throwaway Linux box for AI agents. Your agent sends code and input files, Kandang runs them in a fresh sandbox, and sends back stdout, stderr and the files the code wrote. The sandbox is gone when the run ends.
 
 It never holds a secret. Anything that needs an API key stays in your agent, which fetches the data first and passes it in as a file.
