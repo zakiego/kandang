@@ -105,7 +105,7 @@ The scripts in `deploy/` target an isolated OrbStack machine (Debian, arm64). Th
 2. Build the server into `/opt/kandang/bin/kandang`, where the unit expects it.
 3. Build `image/Dockerfile`, export a container and unpack it into `/var/lib/kandang/rootfs`.
 4. Write a random token of at least 32 characters to `/etc/kandang/token` with mode 0600.
-5. Set up nftables first: the unit requires `nftables.service`, so starting it starts nftables. Put Kandang's `table inet kandang_egress` block in `/etc/nftables.conf`, without the stock `flush ruleset` if the host has other rules, and enable nftables.
+5. Set up nftables first: the unit requires `nftables.service`, so starting it starts nftables. Put Kandang's `table inet kandang_egress` block in `/etc/nftables.conf`, without the stock `flush ruleset` if the host has other rules, and enable nftables. The block drops everything the host sends to private addresses, so add an `accept` line first for a resolver or mirror the host needs on one.
 6. Install `deploy/kandang.service` and start it. `kandang check` verifies everything without writing anything.
 
 The commands are in the [self-hosting docs](https://kandang.zakiego.com/docs/self-hosting#deploy-on-linux). Don't run `deploy/machine-inside.sh` on a host that has firewall rules of its own: it replaces the whole nftables ruleset.

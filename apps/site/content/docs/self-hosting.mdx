@@ -126,7 +126,9 @@ sudo chmod 0711 /var/lib/kandang
 sudo sh -c 'umask 077; head -c 32 /dev/urandom | base64 | tr "+/" "-_" | tr -d "=\n" > /etc/kandang/token'
 ```
 
-Set up nftables before the unit. `deploy/kandang.service` has `Requires=nftables.service`, so starting Kandang starts nftables too. On Debian and Ubuntu the packaged `/etc/nftables.conf` starts with `flush ruleset`, which removes Docker's rules (including the ones from the build above). Write your own `/etc/nftables.conf` with Kandang's `table inet kandang_egress` block from `deploy/machine-inside.sh`, and leave out `flush ruleset` if the host has other rules. Then enable it:
+Set up nftables before the unit. `deploy/kandang.service` has `Requires=nftables.service`, so starting Kandang starts nftables too. On Debian and Ubuntu the packaged `/etc/nftables.conf` starts with `flush ruleset`, which removes Docker's rules (including the ones from the build above). Add Kandang's `table inet kandang_egress` block from `deploy/machine-inside.sh` to `/etc/nftables.conf`, and take out the `flush ruleset` line if the host has other rules. Stopping or restarting `nftables.service` on Debian still flushes the whole ruleset, which is one more reason to give Kandang a host of its own.
+
+The block drops everything the host itself sends to private and link-local addresses, not just the sandbox's traffic. If the host's DNS resolver, package mirror or anything else it needs sits on such an address (a router at `192.168.1.1`, a resolver at `10.0.0.2`), add an `accept` line for it above the `drop` lines, for example `ip daddr 192.168.1.1 udp dport 53 accept`. Otherwise the host loses name resolution, and the first sign is a later `git pull` or `docker build` that fails. Then enable it:
 
 ```bash
 sudo nft -c -f /etc/nftables.conf
