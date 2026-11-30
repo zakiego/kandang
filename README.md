@@ -97,12 +97,15 @@ The token is never set through an env var. `deploy/machine-setup.sh` generates i
 
 ## Deployment
 
-The scripts in `deploy/` target an isolated OrbStack machine (Debian, arm64), but the server itself only needs Linux, `runsc` and cgroup v2:
+The scripts in `deploy/` target an isolated OrbStack machine (Debian, arm64). The server itself only needs Linux, `runsc`, cgroup v2 and nftables:
 
-1. Install `runsc` and make sure cgroup v2 is mounted.
-2. Unpack the image built from `image/Dockerfile` into the rootfs dir.
-3. Write a random token of at least 32 characters to the token file with mode 0600.
-4. Install `deploy/kandang.service` and start it. `kandang check` verifies everything without writing anything.
+1. Install `runsc` and make sure cgroup v2 is mounted with the `memory`, `pids` and `cpu` controllers.
+2. Build the server into `/opt/kandang/bin/kandang`, where the unit expects it.
+3. Build `image/Dockerfile`, export a container and unpack it into `/var/lib/kandang/rootfs`.
+4. Write a random token of at least 32 characters to `/etc/kandang/token` with mode 0600.
+5. Install `deploy/kandang.service` and start it. It requires `nftables.service`. `kandang check` verifies everything without writing anything.
+
+The commands are in the [self-hosting docs](https://kandang.zakiego.com/docs/self-hosting#deploy-on-linux). Don't run `deploy/machine-inside.sh` on a host that has firewall rules of its own: it replaces the whole nftables ruleset.
 
 Keep the API on a private network. It runs code for anyone with the token, so put it behind your own network boundary rather than on the open internet. The [self-hosting docs](https://kandang.zakiego.com/docs/self-hosting) cover the machine setup, the egress firewall and why the service runs as root.
 

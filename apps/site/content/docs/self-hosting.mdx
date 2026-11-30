@@ -86,6 +86,47 @@ From the Mac, the machine answers at its name plus `.orb.local`, port 8080. Use 
 </Step>
 </Steps>
 
+## Deploy on Linux
+
+The scripts in `deploy/` only target OrbStack. On a plain Linux host you do the same steps by hand. They mirror what the scripts run inside the machine, and they haven't been tested end to end on a bare host yet. arm64 is what's tested.
+
+Use a host or VM that does nothing else. Kandang runs as root and creates cgroups under `/sys/fs/cgroup/kandang`.
+
+<Callout type="warn" title="Don't run machine-inside.sh on a shared host">
+  `deploy/machine-inside.sh` replaces the host's whole nftables ruleset. Rules from Docker, ufw or firewalld are gone after it runs. It's written for a machine that only runs Kandang.
+</Callout>
+
+You need Linux with cgroup v2 and the `memory`, `pids` and `cpu` controllers, [`runsc`](https://gvisor.dev/docs/user_guide/install/) on `PATH`, nftables, uid and gid 10001 free, and Go and Docker on the machine you build on.
+
+```bash
+# 1. Build the server and put it where the unit expects it
+cd apps/server
+CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=$(git describe --tags --always)" -o kandang ./cmd/kandang
+sudo install -D -m 0755 kandang /opt/kandang/bin/kandang
+cd ../..
+
+# 2. Build the sandbox image and unpack it as the rootfs
+docker build -t kandang-sandbox image/
+cid=$(docker create kandang-sandbox true)
+sudo mkdir -p /var/lib/kandang/rootfs
+docker export "$cid" | sudo tar -x --numeric-owner -C /var/lib/kandang/rootfs
+sudo rm -f /var/lib/kandang/rootfs/.dockerenv
+docker rm "$cid"
+
+# 3. The state dir and the token
+sudo install -d -m 0700 /etc/kandang /var/lib/kandang/state
+sudo chmod 0711 /var/lib/kandang
+sudo sh -c 'umask 077; head -c 32 /dev/urandom | base64 | tr "+/" "-_" | tr -d "=\n" > /etc/kandang/token'
+
+# 4. Check, then install and start the unit
+sudo /opt/kandang/bin/kandang check
+sudo install -m 0644 deploy/kandang.service /etc/systemd/system/kandang.service
+sudo systemctl daemon-reload
+sudo systemctl enable --now kandang
+```
+
+The unit requires `nftables.service`. Enable nftables with an egress rule of your own (Kandang's is the `table inet kandang_egress` block in `deploy/machine-inside.sh`), or remove the `Requires=nftables.service` line if another firewall already covers it. On a host with a public address, also set `KANDANG_LISTEN=127.0.0.1:8080` in `/etc/kandang/kandang.conf`.
+
 ## Settings
 
 Every setting is a flag or an environment variable, and flags win. `kandang serve -h` lists them all.
