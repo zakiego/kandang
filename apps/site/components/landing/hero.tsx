@@ -4,6 +4,10 @@ import { RunStage } from "./run-stage"
 export function Hero() {
   return (
     <section aria-labelledby="hero" className="mx-auto max-w-[1200px] px-4 sm:px-6 lg:px-8 pt-12 pb-24 md:pt-20 md:pb-32">
+      <p className="enter mb-5 flex h-[26px] w-fit items-center gap-1.5 rounded-full bg-white/[0.04] pr-[11px] pl-[9px] text-[12px] font-[510] text-[#d0d6e0] shadow-[inset_0_0_0_1px_rgb(255_255_255/0.12)]">
+        <span aria-hidden="true" className="size-1.5 rounded-full bg-[#e2b340] shadow-[0_0_0_3px_rgb(226_179_64/0.16)]" />
+        Experimental
+      </p>
       <h1
         id="hero"
         className="-ml-0.5 max-w-[780px] text-[clamp(2.375rem,1.4rem+4vw,4rem)] leading-[1.05] font-[510] tracking-[-0.022em] text-balance"
