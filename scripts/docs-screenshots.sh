@@ -49,7 +49,8 @@ created=""
 cleanup() {
   agent-browser --session "$session" close >/dev/null 2>&1 || true
   if [ -n "$created" ]; then
-    orb delete -f "$name" >/dev/null 2>&1 || true
+    orb delete -f "$name" >/dev/null 2>&1 ||
+      echo "docs-screenshots: couldn't delete $name; remove it with: orb delete -f $name" >&2
   fi
   rm -rf "$work" || true
 }
@@ -114,8 +115,10 @@ node "$helper" html "Two runs that fail on purpose" "$work/net.command.txt" "$wo
 
 # Leak check before anything is written to the repo: no token, machine name or home path.
 for page in "$work/quickstart.html" "$work/mcp.html" "$work/sandbox.html"; do
-  if orb -m "$name" -u root bash -c 'token="$(cat /etc/kandang/token)"; [ -n "$token" ] && grep -qF -- "$token" -' < "$page"; then
-    echo "docs-screenshots: $(basename "$page") contains the token" >&2
+  # Fails closed: anything but the word "clean" (orb failed, no token, a match) stops the script.
+  verdict="$(orb -m "$name" -u root bash -c 'token="$(cat /etc/kandang/token)" || exit 1; [ -n "$token" ] || exit 1; if grep -qF -- "$token" -; then echo leak; else echo clean; fi' < "$page" || true)"
+  if [ "$verdict" != "clean" ]; then
+    echo "docs-screenshots: $(basename "$page") failed the token check (got: ${verdict:-no answer})" >&2
     exit 1
   fi
   if grep -qF -- "$name" "$page" || grep -qF -- "$HOME" "$page"; then
@@ -128,12 +131,18 @@ echo "docs-screenshots: capturing"
 agent-browser --session "$session" --allow-file-access open "file://$work/quickstart.html" >/dev/null
 agent-browser --session "$session" set viewport 820 1600 2 >/dev/null
 agent-browser --session "$session" open "file://$work/quickstart.html" >/dev/null
-agent-browser --session "$session" screenshot .term "$images/docs-quickstart-terminal.png" >/dev/null
+# Captures go to the temp dir first, so a failed one leaves the repo's images as they were.
+mkdir -p "$work/shots"
+agent-browser --session "$session" screenshot .term "$work/shots/docs-quickstart-terminal.png" >/dev/null
 agent-browser --session "$session" open "file://$work/mcp.html" >/dev/null
-agent-browser --session "$session" screenshot .term "$images/docs-mcp-terminal.png" >/dev/null
+agent-browser --session "$session" screenshot .term "$work/shots/docs-mcp-terminal.png" >/dev/null
 agent-browser --session "$session" open "file://$work/sandbox.html" >/dev/null
-agent-browser --session "$session" screenshot .term "$images/docs-sandbox-terminal.png" >/dev/null
-cp "$work/chart.png" "$images/docs-quickstart-chart.png"
+agent-browser --session "$session" screenshot .term "$work/shots/docs-sandbox-terminal.png" >/dev/null
+cp "$work/chart.png" "$work/shots/docs-quickstart-chart.png"
+for shot in docs-quickstart-terminal.png docs-mcp-terminal.png docs-sandbox-terminal.png docs-quickstart-chart.png; do
+  [ -s "$work/shots/$shot" ] || { echo "docs-screenshots: $shot wasn't captured; the repo's images are unchanged" >&2; exit 1; }
+done
+cp "$work/shots/"*.png "$images/"
 
 # For the docs text: neither holds a secret.
 echo "docs-screenshots: kandang check"
