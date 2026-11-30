@@ -52,6 +52,9 @@ curl -s $KANDANG_URL/v1/runs \
 
 ## Send a file, get a chart
 
+{/* The site is dark only, so docs images have no light variant and no theme swap. */}
+![A terminal: a curl request sends sales.csv and chart.py to Kandang, and the JSON response lists exit code 0, the printed totals and two returned files](/docs/docs-quickstart-terminal.png)
+
 1. Save the sample data:
 
    ```bash
@@ -130,8 +133,8 @@ curl -s $KANDANG_URL/v1/runs \
    {
      "exitCode": 0,
      "timedOut": false,
-     "durationMs": 5748,
-     "peakMemoryMb": 221.9,
+     "durationMs": 2565,
+     "peakMemoryMb": 102.9,
      "stdout": "18 rows\nregion\nNorth    107520\nSouth     83880\nWest      81840\n",
      "stderr": "",
      "stdoutTruncated": false,
@@ -150,7 +153,9 @@ curl -s $KANDANG_URL/v1/runs \
    jq -r '.files[] | select(.name == "summary.csv") | .content' response.json | base64 --decode > summary.csv
    ```
 
-Open `revenue.png`. It's a bar chart in Kandang's default chart style, and the script has no styling code. The first chart after a deploy took about 6 s here and later ones about 3 s, most of it importing pandas and matplotlib.
+![The returned chart: a dark bar chart of made-up revenue by region for six months, in Kandang's default style](/docs/docs-quickstart-chart.png)
+
+Open `revenue.png`. It's a bar chart in Kandang's default chart style, and the script has no styling code. A chart took 2.5 to 6 s here, most of it importing pandas and matplotlib.
 
 ## When it doesn't work
 
