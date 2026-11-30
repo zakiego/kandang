@@ -3,21 +3,91 @@ title: MCP
 description: Use Kandang from any MCP client through one run tool.
 ---
 
-Kandang is also an MCP server. Point any MCP client at `/mcp` and your agent gets one tool, `run`, without any code of its own.
+Kandang is also an MCP (Model Context Protocol) server. MCP is a standard way for an AI app to call tools on a server. Point any MCP client at `/mcp` and your agent gets one tool, `run`, without any code of its own.
 
-## Connect
+## Connect a client [#connect]
 
 | Setting | Value |
 | --- | --- |
 | Transport | Streamable HTTP |
-| URL | `http://<host>:8080/mcp` |
+| URL | `http://kandang.orb.local:8080/mcp` |
 | Header | `Authorization: Bearer <token>` |
 
-It's the same bearer token as `POST /v1/runs`. The server is stateless: every request is one JSON-RPC message with a JSON reply. There are no sessions and no server-sent events, so `GET` and `DELETE` on `/mcp` answer 405. Requests with an `Origin` header are refused, since a browser page has no business calling it.
+That's your `KANDANG_URL` from the [quick start](/docs/quickstart#before-you-start) plus `/mcp`, and the same token as `POST /v1/runs`.
 
-It speaks MCP `2025-11-25`, `2025-06-18` and `2025-03-26`. It answers `initialize`, `ping`, `tools/list` and `tools/call`.
+<Tabs items={["Claude Code", "Cursor"]}>
+<Tab value="Claude Code">
 
-## The run tool
+```bash
+claude mcp add --transport http kandang "$KANDANG_URL/mcp" --header "Authorization: Bearer $KANDANG_TOKEN"
+```
+
+Or in a project's `.mcp.json`:
+
+```json
+{
+  "mcpServers": {
+    "kandang": {
+      "type": "http",
+      "url": "http://kandang.orb.local:8080/mcp",
+      "headers": { "Authorization": "Bearer ${KANDANG_TOKEN}" }
+    }
+  }
+}
+```
+
+</Tab>
+<Tab value="Cursor">
+
+In the project's `.cursor/mcp.json`:
+
+```json
+{
+  "mcpServers": {
+    "kandang": {
+      "url": "http://kandang.orb.local:8080/mcp",
+      "headers": { "Authorization": "Bearer ${env:KANDANG_TOKEN}" }
+    }
+  }
+}
+```
+
+</Tab>
+</Tabs>
+
+Both files read `KANDANG_TOKEN` from the environment the client starts in. Kandang refuses any request with an `Origin` header, so a client that runs in a browser tab can't connect.
+
+## Try it with curl
+
+`Authorization` and `Content-Type` are the only headers you need. List the tools:
+
+```bash
+curl -s $KANDANG_URL/mcp \
+  -H "Authorization: Bearer $KANDANG_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
+```
+
+Then call `run`, reusing `body.json` from the [quick start](/docs/quickstart#send-a-file-get-a-chart):
+
+```bash
+jq '{jsonrpc: "2.0", id: 2, method: "tools/call", params: {name: "run", arguments: .}}' body.json > call.json
+curl -s $KANDANG_URL/mcp \
+  -H "Authorization: Bearer $KANDANG_TOKEN" \
+  -H "Content-Type: application/json" \
+  --data-binary @call.json
+```
+
+{/* The site is dark only, so docs images have no light variant and no theme swap. */}
+![A terminal: a tools/call request to /mcp and its result, with a text block, an image block and a resource block](/docs/docs-mcp-terminal.png)
+
+## What the model sees
+
+The tool is named `run`, with the title "Run code in a sandbox" and this description:
+
+```text
+Run Python or bash in a fresh gVisor sandbox with no network, 1 CPU and a memory cap, then get back the exit code, stdout, stderr and the top-level files the code wrote to /work/out (at most 10). Images come back as image content, other files as embedded resources. Use it to compute, analyze data, or make charts, spreadsheets and documents. Python has numpy, pandas, matplotlib, Pillow, openpyxl, pypdf and python-docx. matplotlib charts get a house style by default (dark, Inter, colorblind-checked colors): don't set a style, colors or fonts unless asked.
+```
 
 The arguments are the body of [`POST /v1/runs`](/docs/api#run-code):
 
@@ -30,36 +100,104 @@ The arguments are the body of [`POST /v1/runs`](/docs/api#run-code):
 }
 ```
 
-The tool is marked `readOnlyHint: true`. A run can't change anything outside its own sandbox, which is gone when the run ends.
+The tool is marked `readOnlyHint: true`. A run can't change anything outside its own sandbox, which is gone when the run ends. It also sets `openWorldHint: false`. `initialize` returns instructions that tell the model not to restyle charts.
 
-## The result
+## The result [#the-result]
 
-The first content block is text: the run as JSON, the same fields as the HTTP response but without the file contents. Each file has a `mimeType` and says how it came back in `as`.
+A real reply to the `call.json` request above, with the image's base64 cut. It's a separate run from the capture under "Try it with curl", so `durationMs` and the run id differ:
 
 ```json
 {
-  "exitCode": 0,
-  "timedOut": false,
-  "durationMs": 1381,
-  "peakMemoryMb": 101.4,
-  "stdout": "500\n",
-  "stderr": "",
-  "stdoutTruncated": false,
-  "stderrTruncated": false,
-  "files": [
-    { "name": "sales.png", "size": 22359, "mimeType": "image/png", "as": "image" },
-    { "name": "summary.csv", "size": 812, "mimeType": "text/csv", "as": "resource", "uri": "kandang://runs/<id>/out/summary.csv" }
-  ]
+  "jsonrpc": "2.0",
+  "id": 2,
+  "result": {
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"exitCode\":0,\"timedOut\":false,\"durationMs\":3071,\"peakMemoryMb\":103.3,\"stdout\":\"18 rows\\nregion\\nNorth    107520\\nSouth     83880\\nWest      81840\\n\",\"stderr\":\"\",\"stdoutTruncated\":false,\"stderrTruncated\":false,\"files\":[{\"name\":\"revenue.png\",\"size\":45376,\"mimeType\":\"image/png\",\"as\":\"image\"},{\"name\":\"summary.csv\",\"size\":178,\"mimeType\":\"text/csv\",\"as\":\"resource\",\"uri\":\"kandang://runs/eyATvLZpjxewGaRZ9ndfYQ/out/summary.csv\"}]}"
+      },
+      {
+        "type": "image",
+        "data": "<base64>",
+        "mimeType": "image/png"
+      },
+      {
+        "type": "resource",
+        "resource": {
+          "uri": "kandang://runs/eyATvLZpjxewGaRZ9ndfYQ/out/summary.csv",
+          "mimeType": "text/csv",
+          "text": "month,North,South,West\n2026-01,14400,11400,8400\n2026-02,16200,10560,11040\n2026-03,18000,13200,12600\n2026-04,17040,15120,14160\n2026-05,20160,15720,16800\n2026-06,21720,17880,18840\n"
+        }
+      }
+    ],
+    "isError": false
+  }
 }
 ```
+
+The first content block is text: the run as JSON, the same fields as the HTTP response but without the file contents. Each file has a `mimeType` and says how it came back in `as`.
 
 Then one block per output file, in the same order:
 
 - PNG, JPEG, GIF and WebP files are `image` content, so the model can look at a chart it just made. A file is only sent as an image when its bytes are one.
 - Every other file is an embedded `resource`, with a `kandang://runs/<id>/out/<name>` URI. Text (CSV, JSON, Markdown, SVG and the like) comes as `text`, anything else as a base64 `blob`.
 
-One reply carries at most 20 MiB of files. Past that, files are listed in `filesDropped`. Use `POST /v1/runs` when you need bigger outputs.
+The URI only names the file. The bytes are in the same result, and nothing can be fetched later: the run is gone and Kandang has no `resources/read`. The file name in the URI is percent-encoded.
 
-## Errors
+The type comes from the extension for the common ones (CSV, JSON, Markdown, PDF, xlsx, docx and so on) and from the bytes otherwise. Text means `text/*`, JSON, XML, YAML and SVG, and only when the bytes are valid UTF-8.
 
-A run that exits non-zero or times out is a result with `isError: true`, so the model sees that it failed and can read stderr. Bad arguments, a busy queue (try again in about 10 seconds) and a sandbox that isn't ready are `isError` results too, with the reason as text. Only an unknown tool or malformed params are JSON-RPC errors.
+The result has no `structuredContent`. Parse the first text block as JSON.
+
+One result carries at most 20 MiB of files, counted before base64. Files are added in name order. One that would take the total past 20 MiB is skipped and listed in `filesDropped`, and smaller ones after it can still fit. Use `POST /v1/runs` when you need bigger outputs.
+
+A run that fails is still a result, with `isError: true`:
+
+```json
+{"jsonrpc":"2.0","id":4,"result":{"content":[{"type":"text","text":"{\"exitCode\":1,\"timedOut\":false,\"durationMs\":109,\"peakMemoryMb\":19.6,\"stdout\":\"\",\"stderr\":\"made-up failure\\n\",\"stdoutTruncated\":false,\"stderrTruncated\":false,\"files\":[]}"}],"isError":true}}
+```
+
+A run can take up to 300 s plus the wait for a slot. If your client's tool-call timeout is shorter, raise it. See [how long a request takes](/docs/api#timing).
+
+## What an error means [#errors]
+
+### HTTP errors
+
+Sent before the JSON-RPC message is read, in the same shape as the HTTP API: `{ "error", "message" }`.
+
+| Status | Code | When |
+| --- | --- | --- |
+| 405 | `method_not_allowed` | Anything but `POST`. Comes with `Allow: POST` |
+| 403 | `forbidden_origin` | The request has an `Origin` header. Checked before the token |
+| 401 | `unauthorized` | Missing or wrong token |
+| 400 | `unsupported_protocol_version` | The `MCP-Protocol-Version` header names a version Kandang doesn't speak. Leaving the header out is fine |
+| 413 | `body_too_large` | The body is over about 68 MiB |
+| 429 | `busy` | Too many requests with a body over 1 MiB are in flight. Comes with `Retry-After: 10` |
+
+### JSON-RPC errors
+
+HTTP 200 with an `error` object.
+
+| Code | When |
+| --- | --- |
+| -32700 | The body isn't one JSON-RPC message, or has data after it |
+| -32600 | A batch (an array), `jsonrpc` isn't `"2.0"`, or the id isn't a string or a number |
+| -32601 | Any method other than `initialize`, `ping`, `tools/list` and `tools/call` |
+| -32602 | `tools/call` with malformed params, or a tool other than `run` |
+
+A notification (a message without an id) gets 202 and an empty body.
+
+### Tool errors
+
+HTTP 200 and a normal result with `isError: true` and the reason as text, so the model can read it and try again.
+
+| When | Text |
+| --- | --- |
+| The program exits non-zero or times out | The run summary, as for a success |
+| Bad arguments | The message of the matching HTTP error, or `invalid arguments: ...` for an unknown field |
+| The run queue is full | `kandang is busy: every run slot and waiting place is taken. Try again in about 10 seconds.` |
+| The sandbox isn't ready | `the sandbox isn't ready (runsc or the rootfs is missing); see GET /health` |
+| The run failed inside Kandang | `the run failed inside kandang; run id ...` |
+
+## Protocol details
+
+The server is stateless: every request is one JSON-RPC message with a JSON reply. There are no sessions and no server-sent events. It speaks MCP `2025-11-25`, `2025-06-18` and `2025-03-26`, and answers `initialize`, `ping`, `tools/list` and `tools/call`. `initialize` answers with your `protocolVersion` when Kandang speaks it, and with `2025-11-25` otherwise.

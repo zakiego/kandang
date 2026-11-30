@@ -24,7 +24,7 @@ In scope:
 - Reaching the network from inside a run
 - Getting around the memory, CPU, process, file size or timeout limits
 - Reading or writing host files through input or output file names, symlinks or anything else
-- Calling `POST /v1/runs` without the token, or learning the token
+- Calling `POST /v1/runs` or `POST /mcp` without the token, or learning the token
 
 Out of scope:
 

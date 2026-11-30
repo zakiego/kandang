@@ -1,0 +1,19 @@
+month,region,rep,email,units,revenue
+2026-01,North,Alice Example,alice@example.com,120,14400
+2026-01,South,Bob Sample,bob@example.com,95,11400
+2026-01,West,Carol Placeholder,carol@example.com,70,8400
+2026-02,North,Alice Example,alice@example.com,135,16200
+2026-02,South,Bob Sample,bob@example.com,88,10560
+2026-02,West,Carol Placeholder,carol@example.com,92,11040
+2026-03,North,Alice Example,alice@example.com,150,18000
+2026-03,South,Bob Sample,bob@example.com,110,13200
+2026-03,West,Carol Placeholder,carol@example.com,105,12600
+2026-04,North,Alice Example,alice@example.com,142,17040
+2026-04,South,Bob Sample,bob@example.com,126,15120
+2026-04,West,Carol Placeholder,carol@example.com,118,14160
+2026-05,North,Alice Example,alice@example.com,168,20160
+2026-05,South,Bob Sample,bob@example.com,131,15720
+2026-05,West,Carol Placeholder,carol@example.com,140,16800
+2026-06,North,Alice Example,alice@example.com,181,21720
+2026-06,South,Bob Sample,bob@example.com,149,17880
+2026-06,West,Carol Placeholder,carol@example.com,157,18840

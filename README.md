@@ -21,11 +21,11 @@ Kandang never holds a secret. Anything that needs an API key stays in your agent
 - Hard caps per run through cgroup v2: 1 GiB memory with no swap, one CPU, 256 host pids, 64 processes inside, 60 s default and 300 s max timeout.
 - Input and output files are base64 in JSON. Names are cut to a basename, and output symlinks are never followed.
 - A small queue: 2 runs at once, 10 waiting, then `429` with `Retry-After`.
-- The sandbox image ships Python with numpy, pandas, matplotlib, Pillow, openpyxl, pypdf and python-docx, so an agent can turn a CSV into a chart or a spreadsheet. Charts come out in a house style (dark, Inter, colorblind-checked colors) without any styling code.
+- The sandbox image ships Python with numpy, pandas, matplotlib, Pillow, openpyxl, pypdf, python-docx and requests, so an agent can turn a CSV into a chart or a spreadsheet. Charts come out in a house style (dark, Inter, colorblind-checked colors) without any styling code.
 
 ## How it works
 
-![How a Kandang run works: your agent posts to /v1/runs, kandang stages the files and a cgroup, gVisor runs the code with no network, kandang collects the outputs and cleans up, and the agent gets the exit code, stdout, stderr and files back](docs/diagrams/architecture.svg)
+![How a Kandang run works: your agent posts to /v1/runs, kandang stages the files and a cgroup, gVisor runs the code with no network, kandang collects the outputs and cleans up, and the agent gets the exit code, stdout, stderr and files back](apps/site/public/docs/docs-overview-architecture.svg)
 
 Kandang drives `runsc` directly. There's no Docker on the run path and no Docker socket anywhere. The process starts straight inside the run's cgroup (`clone3` with `CLONE_INTO_CGROUP`), so the limits apply from the first instruction. A timeout kills the whole cgroup.
 
@@ -40,18 +40,28 @@ Kandang drives `runsc` directly. There's no Docker on the run path and no Docker
 
 ## Quick start
 
-The server needs Linux with gVisor and cgroup v2. On a Mac it runs in an isolated OrbStack machine that can't see the Mac's files.
+You need an Apple silicon Mac with [OrbStack](https://orbstack.dev), Docker (OrbStack's is fine) and Go (the version in `apps/server/go.mod`). Kandang runs in an isolated OrbStack machine that can't see the Mac's files. For a plain Linux host, see [Self-hosting](https://kandang.zakiego.com/docs/self-hosting).
+
+`machine-setup.sh` creates the isolated machine, installs runsc and generates the token. `deploy.sh` builds the binary and the sandbox image and starts the service. `show-token.sh` prints the bearer token, in a terminal only.
 
 ```bash
-deploy/machine-setup.sh            # create the isolated machine, install runsc, generate the token
-deploy/deploy.sh                   # build the binary and the sandbox image, start the service
-deploy/show-token.sh               # print the bearer token (in a terminal only)
+git clone https://github.com/zakiego/kandang && cd kandang
+deploy/machine-setup.sh
+deploy/deploy.sh
+deploy/show-token.sh
 ```
 
-Then send a run:
+Then, in the same terminal, set the URL and read the token. `read` waits for you: paste the token and press Enter.
 
 ```bash
-curl -s http://<host>:8080/v1/runs \
+export KANDANG_URL=http://kandang.orb.local:8080
+read -rs KANDANG_TOKEN && export KANDANG_TOKEN
+```
+
+Send a run:
+
+```bash
+curl -s $KANDANG_URL/v1/runs \
   -H "Authorization: Bearer $KANDANG_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"language":"python","code":"print(sum(range(10)))"}'
@@ -61,14 +71,9 @@ curl -s http://<host>:8080/v1/runs \
 {"exitCode": 0, "timedOut": false, "durationMs": 412, "peakMemoryMb": 21.3, "stdout": "45\n", "stderr": "", "stdoutTruncated": false, "stderrTruncated": false, "files": []}
 ```
 
+MCP clients connect to `$KANDANG_URL/mcp` with the same token. The [quick start](https://kandang.zakiego.com/docs/quickstart) goes on to send a CSV in and get a chart back.
+
 The full request and response shapes, limits and error codes are in the [API docs](https://kandang.zakiego.com/docs/api).
-
-To work on the website:
-
-```bash
-pnpm install
-pnpm dev:site                      # http://localhost:4895
-```
 
 ## Configuration
 
@@ -94,22 +99,35 @@ The token is never set through an env var. `deploy/machine-setup.sh` generates i
 
 ## Deployment
 
-The scripts in `deploy/` target an isolated OrbStack machine (Debian, arm64), but the server itself only needs Linux, `runsc` and cgroup v2:
+The scripts in `deploy/` target an isolated OrbStack machine (Debian, arm64). The server itself only needs Linux, `runsc`, cgroup v2 and nftables:
 
-1. Install `runsc` and make sure cgroup v2 is mounted.
-2. Unpack the image built from `image/Dockerfile` into the rootfs dir.
-3. Write a random token of at least 32 characters to the token file with mode 0600.
-4. Install `deploy/kandang.service` and start it. `kandang check` verifies everything without writing anything.
+1. Install `runsc` and make sure cgroup v2 is mounted with the `memory`, `pids` and `cpu` controllers.
+2. Build the server into `/opt/kandang/bin/kandang`, where the unit expects it.
+3. Build `image/Dockerfile`, export a container and unpack it into `/var/lib/kandang/rootfs`.
+4. Write a random token of at least 32 characters to `/etc/kandang/token` with mode 0600.
+5. Set up nftables first: the unit requires `nftables.service`, so starting it starts nftables. Put Kandang's `table inet kandang_egress` block in `/etc/nftables.conf`, without the stock `flush ruleset` if the host has other rules, and enable nftables. The block drops everything the host sends to private addresses, so add an `accept` line first for a resolver or mirror the host needs on one.
+6. Install `deploy/kandang.service` and start it. `kandang check` verifies everything without writing anything.
+
+The commands are in the [self-hosting docs](https://kandang.zakiego.com/docs/self-hosting#deploy-on-linux). Don't run `deploy/machine-inside.sh` on a host that has firewall rules of its own: it replaces the whole nftables ruleset.
 
 Keep the API on a private network. It runs code for anyone with the token, so put it behind your own network boundary rather than on the open internet. The [self-hosting docs](https://kandang.zakiego.com/docs/self-hosting) cover the machine setup, the egress firewall and why the service runs as root.
 
 ## Development
 
+The unit tests run anywhere, without `runsc`:
+
 ```bash
 cd apps/server
 gofmt -l .
 go vet ./...
-go test ./...                      # unit tests, run anywhere without runsc
+go test ./...
+```
+
+To work on the website, which starts at http://localhost:4895:
+
+```bash
+pnpm install
+pnpm dev:site
 ```
 
 The integration tests need Linux, root, `runsc` and the rootfs. See `apps/server/README.md` for how to run them in a throwaway machine.

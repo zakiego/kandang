@@ -36,6 +36,7 @@ bash scripts/check-style.sh               # writing rules (pnpm check:style)
 bash scripts/check-style.test.sh          # the style check's self-test
 node scripts/release.ts check             # changelog and version agree
 node scripts/release.ts suggest           # the next bump, read from Unreleased
+bash scripts/docs-screenshots.sh           # remake the docs images in a throwaway OrbStack machine
 ```
 
 CI (`.github/workflows/ci.yml`) runs the server, site and style checks on every push and PR.
@@ -61,6 +62,7 @@ In this repo:
 
 - The server is Go standard library only, so it stays small and easy to audit.
 - The site is dark only. There is no light theme to keep in sync.
+- Docs images live in `apps/site/public/docs/`, because the static export only serves `public/`. They're named `docs-<page>-<what>.<ext>`, dark only.
 
 ## Skills
 

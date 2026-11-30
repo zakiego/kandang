@@ -16,7 +16,7 @@ Kandang uses [semantic versioning](https://semver.org). Each release is a git ta
 
 - Added: Every run gets its own gVisor sandbox with no network, a read-only root, a non-root user, no capabilities and its own namespaces.
 - Added: Hard caps per run through cgroup v2: 1 GiB memory with no swap, one CPU, 64 processes inside and a 60 s default, 300 s max timeout.
-- Added: The sandbox image ships Python with numpy, pandas, matplotlib, Pillow, openpyxl, pypdf and python-docx, and charts come out in a dark house style.
+- Added: The sandbox image ships Python with numpy, pandas, matplotlib, Pillow, openpyxl, pypdf, python-docx and requests, and charts come out in a dark house style.
 
 ### API
 
@@ -34,3 +34,5 @@ Kandang uses [semantic versioning](https://semver.org). Each release is a git ta
 
 - Changed: The landing page links to GitHub and the changelog from its header and footer. ([#9](https://github.com/zakiego/kandang/pull/9))
 - Added: `/llms.txt` lists every docs page for agents, and each page is also served as Markdown. ([#14](https://github.com/zakiego/kandang/pull/14))
+- Added: The docs have a quick start, a troubleshooting page, a Linux install path, MCP client setup and full API reference tables. ([#17](https://github.com/zakiego/kandang/pull/17))
+- Added: The docs show a real chart and terminal captures, made from a run on made-up data. ([#17](https://github.com/zakiego/kandang/pull/17))

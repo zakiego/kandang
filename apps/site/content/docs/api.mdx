@@ -1,11 +1,11 @@
 ---
 title: API
-description: One endpoint to run code, and one to check health.
+description: Run code, check health, and what each error means.
 ---
 
 Kandang has three endpoints and no others: `POST /v1/runs`, `GET /health`, and `POST /mcp` for [MCP clients](/docs/mcp).
 
-## Authentication
+## Send the bearer token [#authentication]
 
 `POST /v1/runs` and `POST /mcp` need a bearer token:
 
@@ -15,11 +15,96 @@ Authorization: Bearer <token>
 
 The server reads the token from its token file at start and compares it in constant time. `GET /health` needs no token.
 
+There is one token per server. Get it with `deploy/show-token.sh` ([Self-hosting](/docs/self-hosting)). The scheme name isn't case sensitive. A missing or wrong token gets 401 with `WWW-Authenticate: Bearer realm="kandang"`. Restart the service after changing the token.
+
 ## Run code
 
 ```http
 POST /v1/runs
 ```
+
+Send JSON as UTF-8. Kandang doesn't check `Content-Type`, but send `application/json`. Responses are `application/json` with `Cache-Control: no-store`.
+
+Each one sends `sales.csv` and `chart.py` from the [quick start](/docs/quickstart) and writes the returned files to disk.
+
+<Tabs items={["curl", "Python", "TypeScript"]}>
+<Tab value="curl">
+
+```bash
+jq -n --rawfile code chart.py --arg csv "$(base64 < sales.csv | tr -d '\n')" \
+  '{language: "python", code: $code, files: [{name: "sales.csv", content: $csv}]}' > body.json
+
+curl -s $KANDANG_URL/v1/runs \
+  -H "Authorization: Bearer $KANDANG_TOKEN" \
+  -H "Content-Type: application/json" \
+  --data-binary @body.json > response.json
+
+jq -r '.files[] | select(.name == "revenue.png") | .content' response.json | base64 --decode > revenue.png
+jq -r '.files[] | select(.name == "summary.csv") | .content' response.json | base64 --decode > summary.csv
+```
+
+</Tab>
+<Tab value="Python">
+
+Standard library only:
+
+```python
+import base64, json, os, pathlib, urllib.request
+
+url, token = os.environ["KANDANG_URL"], os.environ["KANDANG_TOKEN"]
+body = {
+    "language": "python",
+    "code": pathlib.Path("chart.py").read_text(),
+    "files": [{"name": "sales.csv", "content": base64.b64encode(pathlib.Path("sales.csv").read_bytes()).decode()}],
+}
+req = urllib.request.Request(
+    f"{url}/v1/runs",
+    data=json.dumps(body).encode(),
+    headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
+)
+with urllib.request.urlopen(req, timeout=120) as res:
+    run = json.load(res)
+print(run["exitCode"], run["stdout"], run["stderr"])
+for f in run["files"]:
+    pathlib.Path(f["name"]).write_bytes(base64.b64decode(f["content"]))
+```
+
+</Tab>
+<Tab value="TypeScript">
+
+Node built-ins only:
+
+```ts
+import { readFile, writeFile } from "node:fs/promises"
+
+const url = process.env.KANDANG_URL
+const token = process.env.KANDANG_TOKEN
+
+const res = await fetch(`${url}/v1/runs`, {
+  method: "POST",
+  headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+  body: JSON.stringify({
+    language: "python",
+    code: await readFile("chart.py", "utf8"),
+    files: [{ name: "sales.csv", content: (await readFile("sales.csv")).toString("base64") }],
+  }),
+  signal: AbortSignal.timeout(120_000),
+})
+if (!res.ok) {
+  const err = await res.json()
+  throw new Error(`${res.status} ${err.error}: ${err.message}`)
+}
+const run = await res.json()
+console.log(run.exitCode, run.stdout, run.stderr)
+for (const f of run.files) await writeFile(f.name, Buffer.from(f.content, "base64"))
+```
+
+</Tab>
+</Tabs>
+
+The 120 s client timeout fits this run. For long runs, see [how long a request takes](/docs/api#timing).
+
+The request body itself:
 
 ```json
 {
@@ -30,14 +115,16 @@ POST /v1/runs
 }
 ```
 
-| Field | Type | Notes |
-| --- | --- | --- |
-| `language` | `"python"` or `"bash"` | The code is saved as `/work/main.py` or `/work/main.sh` and run with `python3` or `bash`, with `/work` as the working directory. |
-| `code` | string | Up to 100 KB. |
-| `files` | array, optional | Each item is `{ "name", "content" }`, with the content base64 encoded. Files land in `/work/in`. |
-| `timeoutSec` | number, optional | 60 by default, 300 at most. |
+| Field | Type | Required | Default | Rules |
+| --- | --- | --- | --- | --- |
+| `language` | string | yes | | `"python"` or `"bash"`. The code is saved as `/work/main.py` or `/work/main.sh` and run with `python3` or `bash`, with `/work` as the working directory. |
+| `code` | string | yes | | At most 102,400 bytes (100 KiB). Can't be empty or only whitespace, and can't contain a NUL byte. |
+| `files` | array | no | `[]` | At most 20 files, 15 MiB each and 50 MiB in total, counted after base64 decoding. They land in `/work/in`. |
+| `files[].name` | string | yes | | Cut to its basename (`data/q1.csv` becomes `q1.csv`, and `\` counts as a separator too), then at most 128 bytes. Rejected: empty names, `.`, any `..` element, control characters, and a name another file already uses. |
+| `files[].content` | string | no | `""` | The file's bytes in standard base64 (`+` and `/`, with `=` padding). An empty string is an empty file. |
+| `timeoutSec` | number | no | 60 | From 0.001 to 300. Fractions are fine, and `0` is rejected. The default and the maximum are server settings, so your server may differ. |
 
-File names are cut to their basename. Empty names, `..`, control characters and names over 128 bytes are rejected.
+Any other field is rejected with `invalid_json`, and so is anything after the JSON object.
 
 ### Response
 
@@ -60,13 +147,40 @@ When the run happened, the answer is 200 whatever the exit code:
 }
 ```
 
-- `files` holds the top-level regular files the code left in `/work/out`, base64 encoded.
-- `filesDropped` lists what didn't come back (directories, symlinks, anything over the limits) with a reason.
-- A run that hits its timeout has `timedOut: true` and exit code 124.
-- A run killed for going over its memory has exit code 137, with a note at the end of `stderr`.
-- stdout and stderr keep their first and last bytes, with a marker in the middle that says how much was cut.
+| Field | Type | Notes |
+| --- | --- | --- |
+| `exitCode` | integer | The program's exit code. 124 on a timeout, 137 when killed for memory. |
+| `timedOut` | boolean | `true` when the run hit its timeout. |
+| `durationMs` | integer | Wall time of the sandbox, from start to exit. The wait for a run slot isn't counted. |
+| `peakMemoryMb` | number | Peak memory of the whole sandbox in MiB, one decimal. gVisor's own memory is included. 0 on a kernel without `memory.peak`. |
+| `stdout`, `stderr` | string | At most 32 KiB each. A longer stream keeps its first and last bytes. Bytes that aren't UTF-8 are replaced, so write binary data to `/work/out` instead of printing it. |
+| `stdoutTruncated`, `stderrTruncated` | boolean | `true` when the middle was cut. The cut reads `[... kandang cut N bytes here ...]`. |
+| `files` | array | Always present, `[]` when there are none. Sorted by name. |
+| `files[].name` | string | The file's name in `/work/out`. |
+| `files[].size` | integer | Bytes, before base64. |
+| `files[].content` | string | Standard base64. |
+| `filesDropped` | array | Left out when nothing was dropped. Each item is `{ "name", "reason" }`. |
 
-## Health
+A run that hits its timeout has `timedOut: true` and exit code 124, and `stderr` ends with `[kandang] stopped: the run hit its 1m0s timeout`. The time is printed Go's way, so 60 s reads `1m0s` and 5 s reads `5s`.
+
+A run killed for memory has exit code 137, and `stderr` ends with `[kandang] stopped: the run went over its 1024 MiB memory limit`. When both happen, the timeout wins.
+
+Only top-level regular files in `/work/out` come back: at most 10, at most 15 MiB each, in name order. Kandang looks at the first 1000 entries and names at most 100 dropped ones. If the code removes `/work/out`, `files` is empty and nothing is reported. The reasons are listed in [Files and charts](/docs/files-and-charts#why-a-file-didnt-come-back).
+
+## How long a request takes [#timing]
+
+The request stays open for the whole run. There is no run id to poll.
+
+| Phase | Limit |
+| --- | --- |
+| Sending the request | 10 s for the headers, 2 minutes for the whole request |
+| Waiting for a run slot | No limit |
+| The run | `timeoutSec`, counted from the moment the sandbox starts |
+| Reading the response | 2 minutes. Past that the body is cut off and the JSON won't parse |
+
+Set your client's timeout above the wait you can accept plus `timeoutSec`. Closing the connection cancels the request: it leaves the line, or the sandbox is killed if the run had started.
+
+## Check health [#health]
 
 ```http
 GET /health
@@ -75,16 +189,26 @@ GET /health
 200 when runs can start, 503 when `runsc` or the rootfs is missing.
 
 ```json
-{
-  "ok": true,
-  "version": "v0.1.0",
-  "runsc": "release-20261116.0",
-  "rootfs": "ok",
-  "queue": { "running": 0, "waiting": 0 }
-}
+{ "ok": true, "version": "43940c9", "runsc": "release-20261123.2", "rootfs": "ok", "queue": { "running": 0, "waiting": 0 } }
 ```
 
-## Errors
+| Field | Notes |
+| --- | --- |
+| `ok` | `true` when runs can start. The status is 200 then, 503 otherwise. |
+| `version` | The Kandang build: a release tag, a commit hash before the first release, or `dev`. |
+| `runsc` | The gVisor release, or `missing: ...` with the reason. |
+| `rootfs` | `ok`, or `missing: ...` with the reason. |
+| `queue.running`, `queue.waiting` | Runs holding a slot, and requests waiting for one. |
+
+A 503 looks like this:
+
+```json
+{ "ok": false, "version": "43940c9", "runsc": "release-20261123.2", "rootfs": "missing: no /usr/bin/python3 in /var/lib/kandang/rootfs", "queue": { "running": 0, "waiting": 0 } }
+```
+
+`/health` needs no token, so anyone who can reach the port sees the versions. With the shipped systemd unit, a rootfs that is missing at start keeps the service down instead, because the unit runs `kandang check` first. Nothing answers until `deploy/deploy.sh` has run.
+
+## What an error means [#errors]
 
 Errors have one shape:
 
@@ -92,11 +216,33 @@ Errors have one shape:
 { "error": "<code>", "message": "..." }
 ```
 
-| Status | Codes |
-| --- | --- |
-| 400 | `invalid_json`, `invalid_language`, `invalid_code`, `invalid_timeout`, `invalid_file`, `too_many_files` |
-| 401 | `unauthorized` |
-| 413 | `body_too_large`, `code_too_large`, `file_too_large`, `files_too_large` |
-| 429 | `busy`, with a `Retry-After` header |
-| 500 | `internal`. The message carries the run id, and the details stay in the server log. |
-| 503 | `not_ready` |
+| Status | Code | When | What to do |
+| --- | --- | --- | --- |
+| 400 | `invalid_json` | The body isn't one JSON object, has an unknown field, has a wrong type (`"timeoutSec": "60"`), or has data after the object | Check the field names against the table above |
+| 400 | `invalid_language` | `language` is missing or isn't `python` or `bash` | Send one of the two |
+| 400 | `invalid_code` | `code` is missing, empty, only whitespace, or has a NUL byte | Send the program as a string |
+| 400 | `invalid_timeout` | `timeoutSec` is below 0.001 or above the server's maximum | Stay between 0.001 and 300 |
+| 400 | `too_many_files` | More than 20 input files | Zip them, or split the run |
+| 400 | `invalid_file` | A file name is empty, has `..` or control characters, is over 128 bytes or is used twice, or the content isn't valid base64 | The message names the file: `files[2].name: ...` |
+| 401 | `unauthorized` | The `Authorization` header is missing, isn't `Bearer`, or the token is wrong | Check the header and the token |
+| 404 | `not_found` | Any other path, and any other method on `/v1/runs` or `/health` | Only `/v1/runs`, `/health` and `/mcp` exist |
+| 413 | `body_too_large` | The request body is over 71,568,040 bytes (about 68 MiB). Checked before decoding | Send less in one run |
+| 413 | `code_too_large` | `code` is over 102,400 bytes | Move data out of the code and into a file |
+| 413 | `file_too_large` | One input file is over 15 MiB after decoding | Shrink or split the file |
+| 413 | `files_too_large` | The input files add up to more than 50 MiB | Send fewer files |
+| 429 | `busy` | Every run slot and waiting place is taken, or too many requests with a body over 1 MiB are in flight | Wait for `Retry-After` (10 s), then send it again |
+| 500 | `internal` | The run failed inside Kandang | The message has the run id. Search the [server log](/docs/self-hosting#read-the-logs) for it |
+| 503 | `not_ready` | `runsc` or the rootfs is missing | `GET /health` says which |
+
+`/mcp` adds three more in the same shape: 403 `forbidden_origin`, 405 `method_not_allowed` and 400 `unsupported_protocol_version`. See [MCP](/docs/mcp#errors).
+
+Checks run in this order: token, sandbox ready, body size, JSON, fields, queue. So a bad request to a server that isn't ready gets 503, not 400.
+
+Four real bodies:
+
+```json
+{ "error": "unauthorized", "message": "missing or wrong bearer token" }
+{ "error": "invalid_timeout", "message": "timeoutSec must be at least 0.001 and at most 300" }
+{ "error": "busy", "message": "every run slot and waiting place is taken; try again shortly" }
+{ "error": "not_ready", "message": "the sandbox isn't ready (runsc or the rootfs is missing); see GET /health" }
+```

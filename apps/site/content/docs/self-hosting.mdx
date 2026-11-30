@@ -5,76 +5,287 @@ description: Run Kandang on a Linux host with gVisor, or in an isolated OrbStack
 
 Kandang is one Go binary, `kandang`, that drives `runsc` directly. There's no Docker on the run path and no Docker socket anywhere. It runs on any Linux host with gVisor and cgroup v2. On a Mac it runs inside an isolated OrbStack machine that can't see the Mac's files.
 
-## Commands
+<Callout type="warn" title="Keep it on a private network">
+  Kandang runs code for anyone who has the token, and it speaks plain HTTP. Keep it behind your own network boundary, never on the open internet.
+</Callout>
 
-```bash
-kandang serve     # start the HTTP server
-kandang check     # verify runsc, cgroup v2, the rootfs and the token file (writes nothing)
-kandang version   # print the version
-```
+## What you need
 
-## Settings
+| You need | Why |
+| --- | --- |
+| An Apple silicon Mac | `deploy/deploy.sh` builds for linux/arm64 only |
+| [OrbStack](https://orbstack.dev), with its `orb` command | It runs the isolated Linux machine |
+| Docker (OrbStack's is fine) | It builds the sandbox image on the Mac. Nothing in the machine runs Docker |
+| Go, the version in `apps/server/go.mod` | It builds the `kandang` binary. An older Go downloads the right toolchain by itself |
+| git and this repo | `git clone https://github.com/zakiego/kandang && cd kandang`. The version in `/health` comes from `git describe` |
+| Internet during setup | The machine pulls `runsc` from gVisor's apt repo, and the image build pulls Alpine and three PyPI packages |
 
-Every setting is a flag or an environment variable, and flags win. `kandang serve -h` lists them all.
-
-| Flag | Env | Default |
-| --- | --- | --- |
-| `-listen` | `KANDANG_LISTEN` | `:8080` |
-| `-token-file` | `KANDANG_TOKEN_FILE` | `/etc/kandang/token` |
-| `-runsc` | `KANDANG_RUNSC` | `runsc` |
-| `-rootfs` | `KANDANG_ROOTFS` | `/var/lib/kandang/rootfs` |
-| `-state-dir` | `KANDANG_STATE_DIR` | `/var/lib/kandang/state` |
-| `-cgroup-root` | `KANDANG_CGROUP_ROOT` | `/sys/fs/cgroup` |
-| `-max-running` | `KANDANG_MAX_RUNNING` | `2` |
-| `-max-waiting` | `KANDANG_MAX_WAITING` | `10` |
-| `-memory-mb` | `KANDANG_MEMORY_MB` | `1024` |
-| `-pids` | `KANDANG_PIDS` | `256` |
-| `-procs` | `KANDANG_PROCS` | `64` |
-| `-default-timeout-sec` | `KANDANG_DEFAULT_TIMEOUT_SEC` | `60` |
-| `-max-timeout-sec` | `KANDANG_MAX_TIMEOUT_SEC` | `300` |
-
-The systemd unit reads overrides from `/etc/kandang/kandang.conf`, one `KEY=value` per line, when it exists.
+The machine gets 3 GB of memory and 2 CPUs and takes about 1 GB of disk. Both scripts together took about three and a half minutes on a Mac mini M4.
 
 ## Deploy on a Mac
 
-Two scripts in `deploy/`, both run from the Mac:
+Three scripts in `deploy/`, all run from the Mac. Each takes an optional machine name (lowercase letters, digits and dashes) and uses `kandang` without one.
 
 <Steps>
 <Step>
 
-**Create the machine.**
+### Create the machine
 
 ```bash
-deploy/machine-setup.sh [machine]
+deploy/machine-setup.sh
 ```
 
-It creates an isolated OrbStack machine (Debian 13, 3 GB, 2 CPUs) or brings an existing one up to date. Inside, it installs `runsc` from gVisor's signed apt repo, drops outbound traffic to private and link-local ranges, creates the `kandang` user (uid 10001), generates the bearer token in `/etc/kandang/token` and installs `kandang.service`. It's safe to run again.
+It creates an isolated OrbStack machine (Debian 13, 3 GB, 2 CPUs) or brings an existing one up to date. Inside, it installs `runsc` from gVisor's signed apt repo, drops outbound traffic to private and link-local ranges, creates the `kandang` user (uid 10001), generates the bearer token in `/etc/kandang/token` and installs `kandang.service`. It's safe to run again. It refuses an existing machine that isn't isolated.
+
+It ends with:
+
+```text
+machine-setup: done. Next: deploy/deploy.sh kandang
+```
 
 </Step>
 <Step>
 
-**Deploy the binary and the image.**
+### Deploy the binary and the image
 
 ```bash
-deploy/deploy.sh [machine]
+deploy/deploy.sh
 ```
 
 It cross-compiles `kandang`, builds the sandbox image, streams it into the machine, swaps the rootfs in one rename (keeping the previous one for a rollback), restarts the service and prints `/health`.
 
+It ends with the `/health` response and one line:
+
+```text
+{"ok":true,"version":"43940c9","runsc":"release-20261123.2","rootfs":"ok","queue":{"running":0,"waiting":0}}
+deploy: kandang 43940c9 is live in kandang
+```
+
 </Step>
 <Step>
 
-**Hand the token to your client.**
+### Get the token
 
 ```bash
-deploy/show-token.sh [machine]
+deploy/show-token.sh
 ```
 
-Run it yourself in a terminal. It's the only thing that ever prints the token.
+Run it yourself in a terminal. It's the only thing that ever prints the token, and it refuses to print into a pipe or a file.
+
+</Step>
+<Step>
+
+### Check it's up
+
+```bash
+curl -s http://kandang.orb.local:8080/health
+```
+
+From the Mac, the machine answers at its name plus `.orb.local`, port 8080. Use that name and not `localhost`: with two machines up, `localhost:8080` reaches only one of them. Next, [Quick start](/docs/quickstart) sends a first run.
 
 </Step>
 </Steps>
 
+## Deploy on Linux
+
+The scripts in `deploy/` only target OrbStack. On a plain Linux host you do the same steps by hand. They mirror what the scripts run inside the machine, and they haven't been tested end to end on a bare host yet. arm64 is what's tested.
+
+Use a host or VM that does nothing else. Kandang runs as root and creates cgroups under `/sys/fs/cgroup/kandang`.
+
+<Callout type="warn" title="Don't run machine-inside.sh on a shared host">
+  `deploy/machine-inside.sh` replaces the host's whole nftables ruleset. Rules from Docker, ufw or firewalld are gone after it runs. It's written for a machine that only runs Kandang. Starting `nftables.service` with the stock `/etc/nftables.conf` flushes the ruleset too.
+</Callout>
+
+You need Linux with cgroup v2 and the `memory`, `pids` and `cpu` controllers, [`runsc`](https://gvisor.dev/docs/user_guide/install/) on `PATH`, nftables, uid and gid 10001 free, and Go and Docker on the machine you build on.
+
+Build the server and put it where the unit expects it:
+
+```bash
+cd apps/server
+CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=$(git describe --tags --always)" -o kandang ./cmd/kandang
+sudo install -D -m 0755 kandang /opt/kandang/bin/kandang
+cd ../..
+```
+
+Build the sandbox image and unpack it as the rootfs:
+
+```bash
+docker build -t kandang-sandbox image/
+cid=$(docker create kandang-sandbox true)
+sudo mkdir -p /var/lib/kandang/rootfs
+docker export "$cid" | sudo tar -x --numeric-owner -C /var/lib/kandang/rootfs
+sudo rm -f /var/lib/kandang/rootfs/.dockerenv
+docker rm "$cid"
+```
+
+Make the state dir and the token:
+
+```bash
+sudo install -d -m 0700 /etc/kandang /var/lib/kandang/state
+sudo chmod 0711 /var/lib/kandang
+sudo sh -c 'umask 077; head -c 32 /dev/urandom | base64 | tr "+/" "-_" | tr -d "=\n" > /etc/kandang/token'
+```
+
+Set up nftables before the unit. `deploy/kandang.service` has `Requires=nftables.service`, so starting Kandang starts nftables too. On Debian and Ubuntu the packaged `/etc/nftables.conf` starts with `flush ruleset`, which removes Docker's rules (including the ones from the build above). Add Kandang's `table inet kandang_egress` block from `deploy/machine-inside.sh` to `/etc/nftables.conf`, and take out the `flush ruleset` line if the host has other rules. Stopping or restarting `nftables.service` on Debian still flushes the whole ruleset, which is one more reason to give Kandang a host of its own.
+
+The block drops everything the host itself sends to private and link-local addresses, not just the sandbox's traffic. If the host's DNS resolver, package mirror or anything else it needs sits on such an address (a router at `192.168.1.1`, a resolver at `10.0.0.2`), add an `accept` line for it above the `drop` lines, for example `ip daddr 192.168.1.1 udp dport 53 accept`. Otherwise the host loses name resolution, and the first sign is a later `git pull` or `docker build` that fails. Then enable it:
+
+```bash
+sudo nft -c -f /etc/nftables.conf
+sudo systemctl enable --now nftables
+```
+
+If another firewall already covers egress, remove the `Requires=nftables.service` line from `deploy/kandang.service` before you install it instead.
+
+Check, then install and start the unit:
+
+```bash
+sudo /opt/kandang/bin/kandang check
+sudo install -m 0644 deploy/kandang.service /etc/systemd/system/kandang.service
+sudo systemctl daemon-reload
+sudo systemctl enable --now kandang
+```
+
+On a host with a public address, also set `KANDANG_LISTEN=127.0.0.1:8080` in `/etc/kandang/kandang.conf`.
+
+## Change the settings [#settings]
+
+Every setting is a flag or an environment variable, and flags win. `kandang serve -h` lists them all.
+
+| Flag | Env | Default | What it does |
+| --- | --- | --- | --- |
+| `-listen` | `KANDANG_LISTEN` | `:8080` | Address to listen on |
+| `-token-file` | `KANDANG_TOKEN_FILE` | `/etc/kandang/token` | File holding the bearer token. Must be mode 0600 or stricter and at least 32 characters |
+| `-runsc` | `KANDANG_RUNSC` | `runsc` | Path to the `runsc` binary |
+| `-rootfs` | `KANDANG_ROOTFS` | `/var/lib/kandang/rootfs` | Unpacked sandbox image, mounted read-only |
+| `-state-dir` | `KANDANG_STATE_DIR` | `/var/lib/kandang/state` | runsc state and per-run dirs |
+| `-cgroup-root` | `KANDANG_CGROUP_ROOT` | `/sys/fs/cgroup` | cgroup v2 mount |
+| `-max-running` | `KANDANG_MAX_RUNNING` | `2` | Runs at once. At least 1 |
+| `-max-waiting` | `KANDANG_MAX_WAITING` | `10` | Runs waiting for a slot before `429`. 0 or more |
+| `-memory-mb` | `KANDANG_MEMORY_MB` | `1024` | Memory per run in MiB, no swap. At least 64 |
+| `-pids` | `KANDANG_PIDS` | `256` | `pids.max` per run, gVisor threads included. At least 32 |
+| `-procs` | `KANDANG_PROCS` | `64` | Processes per run inside the sandbox. From 1 to half of `-pids` |
+| `-default-timeout-sec` | `KANDANG_DEFAULT_TIMEOUT_SEC` | `60` | Timeout when a run doesn't set one. Above 0, at most the maximum |
+| `-max-timeout-sec` | `KANDANG_MAX_TIMEOUT_SEC` | `300` | Largest timeout a run may ask for |
+
+The four paths must be absolute. The systemd unit reads overrides from `/etc/kandang/kandang.conf`, one `KEY=value` per line, when it exists.
+
+Sizing: the machine needs `max-running` times `memory-mb`, plus about 1 GB, and one CPU per run. The unit caps Kandang's own memory at 768 MiB (`MemoryMax`, with `GOMEMLIMIT=600MiB`), which fits 2 large requests at once. Raise both in the unit when you raise `max-running`.
+
+Fixed, not settings: one CPU per run, 256 MiB `/tmp`, 512 MiB `/work`, and every request and output limit.
+
+The unit and `deploy/deploy.sh` assume the default port and paths. If you change `KANDANG_LISTEN`, `KANDANG_STATE_DIR`, `KANDANG_ROOTFS` or `KANDANG_CGROUP_ROOT`, change them there too.
+
+To change a setting in the OrbStack machine, write the file and restart the service:
+
+```bash
+orb -m kandang -u root bash -c 'cat > /etc/kandang/kandang.conf && systemctl restart kandang' <<'EOF'
+KANDANG_MAX_WAITING=20
+EOF
+```
+
+This replaces the whole file, so list every setting you've changed, not only the new one.
+
+## Run the kandang command [#commands]
+
+- `kandang serve` starts the HTTP server.
+- `kandang check` verifies runsc, cgroup v2, the rootfs and the token file, and writes nothing.
+- `kandang version` prints the version.
+
+In the OrbStack machine the binary is `/opt/kandang/bin/kandang` and isn't on `PATH`:
+
+```bash
+orb -m kandang -u root /opt/kandang/bin/kandang check
+```
+
+```text
+ok    runsc    release-20261123.2
+ok    cgroup   /sys/fs/cgroup has memory, pids, cpu
+ok    rootfs   /var/lib/kandang/rootfs
+ok    token    /etc/kandang/token (0600)
+```
+
+It exits 0 when every line is `ok` and 1 otherwise. The service runs it before every start. It takes the same flags as `serve`. Run by hand, it reads flags and the environment, not `/etc/kandang/kandang.conf`. `kandang version` also answers to `--version` and `-v`. When a line says `FAIL`, see [Troubleshooting](/docs/troubleshooting#kandang-check-fails).
+
+## Read the logs
+
+```bash
+orb -m kandang -u root journalctl -u kandang.service -f
+```
+
+On Linux, run the same `journalctl` command with `sudo`. There's one JSON line per run: its id, language, exit code, duration, peak memory and file counts. The code, the files and the output are never logged. An `internal` error names a run id, so search the log for it.
+
+## Upgrade Kandang
+
+`machine-setup.sh` updates the unit and the firewall rule. `deploy.sh` updates the binary and the image, then restarts the service.
+
+```bash
+git pull
+deploy/machine-setup.sh
+deploy/deploy.sh
+```
+
+Run both, in that order: `deploy.sh` alone doesn't pick up a changed unit or firewall rule. The restart stops any run in flight, and its client sees a dropped connection. The service is enabled, so it comes back when the machine starts, and leftovers from a crash are removed at the next start.
+
+Neither script upgrades `runsc` once it's installed. It comes from gVisor's apt repo, so apt can upgrade it. This command isn't part of the scripts and hasn't been tested:
+
+```bash
+orb -m kandang -u root bash -c 'apt-get update && apt-get install -y --only-upgrade runsc && systemctl restart kandang'
+```
+
+## Roll back
+
+`deploy/deploy.sh` keeps the previous sandbox image, in a folder named `rootfs-` plus the deploy time. It doesn't keep the previous binary. Replace `rootfs-OLDER` and `OLDER-COMMIT` below with the ones you want.
+
+To go back to the previous image, list them, then point the link at the older one:
+
+```bash
+orb -m kandang -u root bash -c 'cd /var/lib/kandang && ls -d rootfs-2*Z'
+orb -m kandang -u root bash -c 'cd /var/lib/kandang && ln -sfn rootfs-OLDER rootfs.next && mv -T rootfs.next rootfs && systemctl restart kandang'
+```
+
+These two lines repeat the swap `deploy.sh` does and haven't been run on their own.
+
+To go back to an older server, check out that commit and deploy again:
+
+```bash
+git checkout OLDER-COMMIT && deploy/deploy.sh
+```
+
+## Rotate the token
+
+```bash
+orb -m kandang -u root rm /etc/kandang/token
+deploy/machine-setup.sh
+orb -m kandang -u root systemctl restart kandang
+deploy/show-token.sh
+```
+
+`machine-setup.sh` makes a new token when the file is missing, but it doesn't restart the service. The old token works until the restart.
+
+## Change the image
+
+To add a Python package, edit `image/Dockerfile` and run `deploy/deploy.sh`. Keep `/usr/bin/python3`, `/bin/bash` and `/opt/mpl`, or `kandang check` fails, and keep the user with uid 10001 that runs the code. The three pip packages aren't pinned, so two builds can differ.
+
+## Remove Kandang
+
+On a Mac, delete the machine and everything in it:
+
+```bash
+orb delete kandang
+```
+
+On Linux, run `sudo systemctl disable --now kandang`, then remove `/etc/systemd/system/kandang.service`, `/opt/kandang`, `/var/lib/kandang` and `/etc/kandang`.
+
+## Security and the token
+
+- One token guards the whole server. There are no scopes and no per-client tokens. The token file must be mode 0600 or stricter and hold at least 32 characters. It's read once at start, so restart the service after changing it. The token is never set through an environment variable.
+- Kandang has no TLS. A client on another computer needs your own reverse proxy or tunnel with TLS in front of it.
+- By default it listens on every interface (`:8080`). On a host with a public address, set `KANDANG_LISTEN=127.0.0.1:8080`.
+- `GET /health` needs no token and shows the Kandang and gVisor versions.
+- Runs have no network at all. The firewall rule is a second wall for the machine itself: it drops outbound traffic to private, shared (`100.64.0.0/10`) and link-local ranges, so code that ever got out of a sandbox still couldn't reach your LAN. The service doesn't start without `nftables.service`.
+- The OrbStack machine is isolated: it can't see the Mac's files or reach other machines and host ports.
+
 ## Why it runs as root
 
-The service creates cgroups, mounts a tmpfs per run and starts `runsc`, so it runs as root. The systemd unit adds the hardening that doesn't break `runsc`: `NoNewPrivileges`, `ProtectSystem=strict` with only `/var/lib/kandang` and `/sys/fs/cgroup` writable, `PrivateTmp`, `ProtectHome`, kernel module, log and clock protection, and a memory cap for Kandang itself.
+The service creates cgroups, mounts a tmpfs per run and starts `runsc`, so it runs as root. The systemd unit adds the hardening that doesn't break `runsc`: `NoNewPrivileges`, `ProtectSystem=strict` with only `/var/lib/kandang/state` and `/sys/fs/cgroup` writable (the shared rootfs stays read-only for Kandang too), `PrivateTmp`, `ProtectHome`, kernel module, log and clock protection, and a memory cap for Kandang itself.

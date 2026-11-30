@@ -11,24 +11,37 @@ Thanks for looking. Kandang is a personal project with one maintainer, so small,
 
 You need Go (the version in `apps/server/go.mod`), Node 24 and pnpm (the version in `package.json`).
 
+On macOS the server builds and its unit tests run, but it can't start a sandbox: `/health` answers 503 and every run gets `not_ready`. To run code, deploy to an OrbStack machine (see the README quick start).
+
 ## Before you open a PR
 
+The server. `gofmt -l .` should print nothing:
+
 ```bash
-# the server
 cd apps/server
-gofmt -l .        # should print nothing
+gofmt -l .
 go vet ./...
 go test ./...
 cd ../..
+```
 
-# the site
+The site:
+
+```bash
 pnpm install
 pnpm --filter @kandang/site typecheck
 pnpm --filter @kandang/site test
 pnpm --filter @kandang/site build
 ```
 
-CI runs the same checks.
+Style and release:
+
+```bash
+bash scripts/check-style.sh
+node scripts/release.ts check
+```
+
+CI runs these, plus golangci-lint and `go test -race` on the server and the style check's own self-test.
 
 ## Conventions
 
