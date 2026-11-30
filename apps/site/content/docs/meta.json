@@ -3,7 +3,7 @@
   "pages": [
     "---Start---", "index", "quickstart",
     "---Use it---", "api", "mcp", "files-and-charts", "sandbox",
-    "---Run it---", "self-hosting",
+    "---Run it---", "self-hosting", "troubleshooting",
     "---Project---", "changelog"
   ]
 }

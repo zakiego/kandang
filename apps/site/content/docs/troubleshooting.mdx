@@ -1,0 +1,54 @@
+---
+title: Troubleshooting
+description: What each failure means and how to fix it.
+---
+
+## Nothing answers
+
+| You see | Why | Do this |
+| --- | --- | --- |
+| `curl` can't connect from the Mac | The machine is stopped, or the name in the URL is wrong | `orb list`. The address is the machine's name plus `.orb.local:8080` |
+| `curl` can't connect right after `deploy/machine-setup.sh` | The unit runs `kandang check` before every start, and there's no rootfs yet | Run `deploy/deploy.sh` |
+| `/health` answers 503 | `runsc` or the rootfs went missing while Kandang was up | Read the `runsc` and `rootfs` fields, then run `deploy/deploy.sh` |
+
+## kandang check fails
+
+Run it with `orb -m kandang -u root /opt/kandang/bin/kandang check`. It exits 1 when any line says `FAIL`.
+
+| FAIL line | Do this |
+| --- | --- |
+| `runsc` | `runsc` isn't installed or isn't on `PATH`. Run `deploy/machine-setup.sh` again |
+| `cgroup   cgroup v2 not found at /sys/fs/cgroup` | The host is on cgroup v1. Boot it with cgroup v2 |
+| `cgroup   cgroup controllers missing at /sys/fs/cgroup: cpu` | Turn the controller on for the root cgroup. Inside a container this usually can't be done |
+| `rootfs   missing: no /usr/bin/python3 in /var/lib/kandang/rootfs` | The rootfs is empty or half unpacked. Run `deploy/deploy.sh` |
+| `token    token file /etc/kandang/token is mode 644; it must be 0600 or stricter` | `chmod 600 /etc/kandang/token` |
+| `token    token in /etc/kandang/token is shorter than 32 characters` | Write a longer token |
+| `token    token file: stat /etc/kandang/token: no such file or directory` | Run `deploy/machine-setup.sh` |
+
+## A request is refused
+
+| You see | Why | Do this |
+| --- | --- | --- |
+| 401 on every request | `KANDANG_TOKEN` isn't set in this shell, or the token file changed and the service wasn't restarted | Export it again, or restart the service |
+| 400 `invalid_json` for JSON that parses | The body has a field Kandang doesn't know, such as `stdin` or `timeout` | Send only `language`, `code`, `files` and `timeoutSec` |
+| 429 `busy` | The 2 run slots and 10 waiting places are taken, or more than 2 requests over 1 MiB are in flight | Wait 10 s. `GET /health` shows the queue |
+| The response stops mid-JSON | The client took more than 2 minutes to read it | Read faster, or return smaller files |
+
+## A run fails
+
+| You see | Why | Do this |
+| --- | --- | --- |
+| Exit code 124, `timedOut: true` | The run hit its timeout. `stderr` ends with `[kandang] stopped: the run hit its 1m0s timeout` | Send a larger `timeoutSec`, up to 300 |
+| Exit code 137 | The run went over its memory. `stderr` ends with `[kandang] stopped: the run went over its 1024 MiB memory limit` | Read less data at once |
+| `Network unreachable`, or `pip install` fails | Runs have no network, and the image has no `pip` | Fetch the data in your agent and pass it in as a file |
+| An output file is missing | It was a directory, a symlink, over 15 MiB, or the 11th file | `filesDropped` says which. See [Files and charts](/docs/files-and-charts#why-a-file-didnt-come-back) |
+| The chart is dark | That's the default chart style | Set your own style in the code. See [Files and charts](/docs/files-and-charts#default-chart-style) |
+| `peakMemoryMb` is 0 | The kernel has no `memory.peak` | Nothing is wrong with the run |
+
+## An MCP client can't connect
+
+| You see | Why | Do this |
+| --- | --- | --- |
+| 403 `forbidden_origin` | The client sends an `Origin` header, so it runs in a browser | Use a client that runs as an app or on a server |
+| 400 `unsupported_protocol_version` | The client asks for an MCP version Kandang doesn't speak | Use `2025-11-25`, `2025-06-18` or `2025-03-26` |
+| A long run fails in the client but not in Kandang | The client's tool-call timeout is shorter than the run | Raise it |
