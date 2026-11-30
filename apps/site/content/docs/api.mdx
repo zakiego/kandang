@@ -86,7 +86,7 @@ A run killed for memory has exit code 137, and `stderr` ends with `[kandang] sto
 
 Only top-level regular files in `/work/out` come back: at most 10, at most 15 MiB each, in name order. Kandang looks at the first 1000 entries and names at most 100 dropped ones. If the code removes `/work/out`, `files` is empty and nothing is reported.
 
-## Health
+## Check health [#health]
 
 ```http
 GET /health
@@ -95,14 +95,24 @@ GET /health
 200 when runs can start, 503 when `runsc` or the rootfs is missing.
 
 ```json
-{
-  "ok": true,
-  "version": "v0.1.0",
-  "runsc": "release-20261116.0",
-  "rootfs": "ok",
-  "queue": { "running": 0, "waiting": 0 }
-}
+{ "ok": true, "version": "43940c9", "runsc": "release-20261123.2", "rootfs": "ok", "queue": { "running": 0, "waiting": 0 } }
 ```
+
+| Field | Notes |
+| --- | --- |
+| `ok` | `true` when runs can start. The status is 200 then, 503 otherwise. |
+| `version` | The Kandang build: a release tag, a commit hash before the first release, or `dev`. |
+| `runsc` | The gVisor release, or `missing: ...` with the reason. |
+| `rootfs` | `ok`, or `missing: ...` with the reason. |
+| `queue.running`, `queue.waiting` | Runs holding a slot, and requests waiting for one. |
+
+A 503 looks like this:
+
+```json
+{ "ok": false, "version": "43940c9", "runsc": "release-20261123.2", "rootfs": "missing: no /usr/bin/python3 in /var/lib/kandang/rootfs", "queue": { "running": 0, "waiting": 0 } }
+```
+
+`/health` needs no token, so anyone who can reach the port sees the versions. With the shipped systemd unit, a rootfs that is missing at start keeps the service down instead, because the unit runs `kandang check` first. Nothing answers until `deploy/deploy.sh` has run.
 
 ## Errors
 
