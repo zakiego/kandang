@@ -89,19 +89,19 @@ There are no other endpoints.
 
 | What | Limit |
 |---|---|
-| Code | 100 KB |
-| Input files | 20 files, 15 MiB each, 50 MB in total |
+| Code | 100 KiB |
+| Input files | 20 files, 15 MiB each, 50 MiB in total |
 | Request body | about 68 MiB, checked before decoding |
 | Output files | 10 files from `/work/out`, 15 MiB each; 1000 entries looked at, 100 dropped names listed |
-| stdout, stderr | 32 KB each (head and tail) |
+| stdout, stderr | 32 KiB each (head and tail) |
 | Timeout | 60 s default, 300 s max, 0.001 s min |
 | Memory | 1 GiB, no swap (`memory.max`, `memory.swap.max 0`) |
 | CPU | one CPU (`cpu.max 100000 100000`) |
 | Host pids | 256 (`pids.max`; gVisor's own threads count here too) |
 | Processes inside | 64 (`RLIMIT_NPROC`, enforced by gVisor with a clean EAGAIN) |
 | Open files | 1024 (`RLIMIT_NOFILE`) |
-| `/tmp` | 256 MB tmpfs inside the sandbox |
-| `/work` | 512 MB tmpfs on the host, per run |
+| `/tmp` | 256 MiB tmpfs inside the sandbox |
+| `/work` | 512 MiB tmpfs on the host, per run |
 | Network | none (own network namespace, `runsc --network=none`) |
 | Concurrency | 2 runs at once, 10 waiting, then 429 |
 | Large requests | 2 in flight with a body over 1 MiB (as many as run slots), then 429. Small ones queue as usual |
@@ -109,7 +109,7 @@ There are no other endpoints.
 ## What a run looks like
 
 1. The request is validated, then waits for one of the two run slots.
-2. Kandang mounts a 512 MB tmpfs for the run, writes the script, `in/` and an empty `out/` into it (owned by uid 10001), and a writable copy of the image's matplotlib font cache.
+2. Kandang mounts a 512 MiB tmpfs for the run, writes the script, `in/` and an empty `out/` into it (owned by uid 10001), and a writable copy of the image's matplotlib font cache.
 3. It writes the OCI `config.json`: the shared rootfs read-only, tmpfs `/tmp`, the run's dir at `/work`, uid and gid 10001, no capabilities, `noNewPrivileges`, its own pid, network, ipc, uts and mount namespaces, hostname `kandang`.
 4. It creates `/sys/fs/cgroup/kandang/<runID>` with the limits above and starts `runsc --ignore-cgroups --network=none --platform=systrap run` straight into that cgroup (`clone3` with `CLONE_INTO_CGROUP`), so the sandbox and everything it starts is capped from its first instruction.
 5. On timeout it kills the whole cgroup (`cgroup.kill`) and runs `runsc kill`.

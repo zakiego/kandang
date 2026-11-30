@@ -20,19 +20,19 @@ Every run gets its own gVisor sandbox: a user-space kernel that sits in front of
 
 | What | Limit |
 | --- | --- |
-| Code | 100 KB |
-| Input files | 20 files, 15 MiB each, 50 MB in total |
+| Code | 100 KiB |
+| Input files | 20 files, 15 MiB each, 50 MiB in total |
 | Request body | About 68 MiB, checked before decoding |
 | Output files | 10 files from `/work/out`, 15 MiB each |
-| stdout, stderr | 32 KB each, head and tail |
+| stdout, stderr | 32 KiB each, head and tail |
 | Timeout | 60 s by default, 300 s at most |
 | Memory | 1 GiB, no swap |
 | CPU | One CPU |
 | Processes inside | 64 |
 | Host pids | 256, gVisor's own threads included |
 | Open files | 1024 |
-| `/tmp` | 256 MB tmpfs inside the sandbox |
-| `/work` | 512 MB tmpfs per run |
+| `/tmp` | 256 MiB tmpfs inside the sandbox |
+| `/work` | 512 MiB tmpfs per run |
 | Concurrency | 2 runs at once and 10 waiting, then `429 busy` |
 | Large requests | 2 in flight with a body over 1 MiB (as many as run slots), then `429 busy`. A request without `Content-Length` counts as large |
 | Request and response time | 2 minutes to send the request, 2 minutes to read the response |
@@ -48,14 +48,14 @@ On a Mac mini M4 (arm64):
 | Job | Time | Peak memory |
 | --- | --- | --- |
 | Start a sandbox | 25 to 36 ms | |
-| Light Python job | About 0.6 s | About 50 MB |
-| pandas chart over 500,000 rows | About 3.5 s | Up to 225 MB |
-| 12 MP photo edit | About 0.4 s | 145 MB |
+| Light Python job | About 0.6 s | About 50 MiB |
+| pandas chart over 500,000 rows | About 3.5 s | Up to 225 MiB |
+| 12 MP photo edit | About 0.4 s | 145 MiB |
 
 ## A run, step by step
 
 1. The request is checked, then waits for one of the two run slots.
-2. Kandang mounts a 512 MB tmpfs for the run and writes the script, `in/` and an empty `out/` into it, owned by uid 10001.
+2. Kandang mounts a 512 MiB tmpfs for the run and writes the script, `in/` and an empty `out/` into it, owned by uid 10001.
 3. It writes the OCI config: the shared rootfs read-only, tmpfs `/tmp`, the run's dir at `/work`, its own pid, network, ipc, uts and mount namespaces, and hostname `kandang`.
 4. It creates a cgroup with the limits above and starts `runsc` straight into it, so the sandbox is capped from its first instruction.
 5. On timeout it kills the whole cgroup.
