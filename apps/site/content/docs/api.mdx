@@ -121,7 +121,7 @@ The request body itself:
 | `code` | string | yes | | At most 102,400 bytes (100 KiB). Can't be empty or only whitespace, and can't contain a NUL byte. |
 | `files` | array | no | `[]` | At most 20 files, 15 MiB each and 50 MiB in total, counted after base64 decoding. They land in `/work/in`. |
 | `files[].name` | string | yes | | Cut to its basename (`data/q1.csv` becomes `q1.csv`, and `\` counts as a separator too), then at most 128 bytes. Rejected: empty names, `.`, any `..` element, control characters, and a name another file already uses. |
-| `files[].content` | string | yes | | The file's bytes in standard base64 (`+` and `/`, with `=` padding). An empty string is an empty file. |
+| `files[].content` | string | no | `""` | The file's bytes in standard base64 (`+` and `/`, with `=` padding). An empty string is an empty file. |
 | `timeoutSec` | number | no | 60 | From 0.001 to 300. Fractions are fine, and `0` is rejected. The default and the maximum are server settings, so your server may differ. |
 
 Any other field is rejected with `invalid_json`, and so is anything after the JSON object.

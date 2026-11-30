@@ -168,7 +168,7 @@ Every setting is a flag or an environment variable, and flags win. `kandang serv
 
 The four paths must be absolute. The systemd unit reads overrides from `/etc/kandang/kandang.conf`, one `KEY=value` per line, when it exists.
 
-Sizing: the machine needs `max-running` times `memory-mb`, plus about 1 GB, and one CPU per run. The unit caps Kandang's own memory at 768 MB (`MemoryMax`, with `GOMEMLIMIT=600MiB`), which fits 2 large requests at once. Raise both in the unit when you raise `max-running`.
+Sizing: the machine needs `max-running` times `memory-mb`, plus about 1 GB, and one CPU per run. The unit caps Kandang's own memory at 768 MiB (`MemoryMax`, with `GOMEMLIMIT=600MiB`), which fits 2 large requests at once. Raise both in the unit when you raise `max-running`.
 
 Fixed, not settings: one CPU per run, 256 MiB `/tmp`, 512 MiB `/work`, and every request and output limit.
 
