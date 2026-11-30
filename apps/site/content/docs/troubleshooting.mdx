@@ -49,6 +49,7 @@ Run it with `orb -m kandang -u root /opt/kandang/bin/kandang check`. It exits 1 
 
 | You see | Why | Do this |
 | --- | --- | --- |
+| 401 `unauthorized` | The client didn't get `KANDANG_TOKEN` from its environment | Start the client from the terminal where it's exported. In Claude Code, `claude mcp list` warns about a missing variable |
 | 403 `forbidden_origin` | The client sends an `Origin` header, so it runs in a browser | Use a client that runs as an app or on a server |
 | 400 `unsupported_protocol_version` | The client asks for an MCP version Kandang doesn't speak | Use `2025-11-25`, `2025-06-18` or `2025-03-26` |
 | A long run fails in the client but not in Kandang | The client's tool-call timeout is shorter than the run | Raise it |
