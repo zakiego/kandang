@@ -11,37 +11,73 @@ Kandang is a throwaway Linux box for AI agents. Your agent sends code and input 
 
 It never holds a secret. Anything that needs an API key stays in your agent, which fetches the data first and passes it in as a file.
 
+Every run gets its own gVisor sandbox: a small kernel of its own that sits in front of the host's, so the code never talks to the host kernel directly.
+
+## The smallest run
+
+```bash
+curl -s $KANDANG_URL/v1/runs \
+  -H "Authorization: Bearer $KANDANG_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"language":"python","code":"print(sum(range(10)))"}'
+```
+
+```json
+{"exitCode":0,"timedOut":false,"durationMs":338,"peakMemoryMb":50.3,"stdout":"45\n","stderr":"","stdoutTruncated":false,"stderrTruncated":false,"files":[]}
+```
+
+The [quick start](/docs/quickstart) sets the two variables and goes on to send a file in and get a chart back.
+
 ## How a run works
 
 <Steps>
 <Step>
 
-**Your agent sends a request.** `POST /v1/runs` with the language, the code and any input files, base64 encoded. MCP clients call the [run tool](/docs/mcp) instead.
+### Your agent sends a request
+
+`POST /v1/runs` with the language, the code and any input files, base64 encoded. MCP clients call the [run tool](/docs/mcp) instead.
 
 </Step>
 <Step>
 
-**Kandang starts a sandbox.** A gVisor sandbox with no network, a read-only root, a non-root user, no capabilities and its own memory, CPU and process caps.
+### Kandang starts a sandbox
+
+A gVisor sandbox with no network, a read-only root, a non-root user, none of root's powers (Linux capabilities) and its own memory, CPU and process caps.
 
 </Step>
 <Step>
 
-**The code runs in `/work`.** Inputs are in `/work/in`. Anything the code writes to `/work/out` comes back.
+### The code runs in /work
+
+Inputs are in `/work/in`. Top-level files the code writes to `/work/out` come back, up to 10 files of 15 MiB each.
 
 </Step>
 <Step>
 
-**Kandang answers and cleans up.** The response has the exit code, stdout, stderr, the output files and the peak memory. Then the sandbox, its cgroup and its files are removed.
+### Kandang cleans up and answers
+
+Kandang removes the sandbox, its cgroup and its files, then sends the response: the exit code, stdout, stderr, the output files and the peak memory.
 
 </Step>
 </Steps>
 
-## What's in the box
+## What's in the image
 
-Alpine with bash and Python, plus numpy, pandas, matplotlib, Pillow, openpyxl, pypdf, python-docx and requests. The image is about 170 MB. There's no network, so `pip install` and `requests` calls to the internet don't work inside a run.
+Alpine with bash and Python, plus numpy, pandas, matplotlib, Pillow, openpyxl, pypdf, python-docx and requests. The image is under 200 MB unpacked. There's no network and no `pip`, so nothing can be installed inside a run, and `requests` can't reach the internet.
 
-## Next
+## Where to go next
 
-- [API](/docs/api): the one endpoint, its fields and its errors.
-- [Sandbox and limits](/docs/sandbox): what every run gets and where it stops.
-- [Self-hosting](/docs/self-hosting): run Kandang on your own machine.
+- You have a server and a token: [Quick start](/docs/quickstart).
+- You need to run your own: [Self-hosting](/docs/self-hosting).
+- Your agent speaks MCP: [MCP](/docs/mcp).
+- You want every field and error: [API](/docs/api).
+- You want to know where a run stops: [Sandbox and limits](/docs/sandbox).
+
+## Words used here
+
+- gVisor: a sandbox from Google that puts its own small kernel between a program and the real one. `runsc` is its command line tool, and Kandang starts one per run.
+- cgroup: the Linux feature that caps how much memory and CPU, and how many processes, a group of programs may use. Kandang makes one per run.
+- rootfs: the sandbox image unpacked into a folder. Every run mounts it read-only.
+- Capabilities: the pieces root's power is split into on Linux. A run has none.
+- MCP (Model Context Protocol): a standard way for an AI app to call tools on a server.
+- OrbStack: a Mac app that runs Linux machines. Kandang runs in one that can't see the Mac's files.
