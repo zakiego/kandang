@@ -1,0 +1,48 @@
+---
+title: Files and charts
+description: Send files in, get files and charts back.
+---
+
+## Send a file in
+
+Each input file is `{ "name", "content" }` with the bytes as standard base64. It lands at `/work/in/` plus its name. Up to 20 files, 15 MiB each and 50 MiB in total.
+
+```bash
+jq -n --rawfile code chart.py --arg csv "$(base64 < sales.csv | tr -d '\n')" \
+  '{language: "python", code: $code, files: [{name: "sales.csv", content: $csv}]}' > body.json
+```
+
+A name has to follow the [name rules](/docs/api#run-code).
+
+## Get files back
+
+Write to `/work/out`. Top-level regular files come back in `files`, at most 10 and at most 15 MiB each, in name order.
+
+```bash
+jq -r '.files[] | select(.name == "revenue.png") | .content' response.json | base64 --decode > revenue.png
+jq -r '.files[] | select(.name == "summary.csv") | .content' response.json | base64 --decode > summary.csv
+```
+
+To return a folder, zip it first: `shutil.make_archive('/work/out/plots', 'zip', 'plots')`.
+
+## Why a file didn't come back
+
+Anything that isn't returned is listed in `filesDropped` with one of these reasons.
+
+| Reason | Meaning |
+| --- | --- |
+| `a directory; only top-level files in /work/out come back` | Zip the directory, or write the files flat |
+| `not a regular file` | A symlink, pipe or device. Symlinks are never followed |
+| `larger than 15 MiB` | The file is dropped whole, not cut |
+| `more than 10 files in /work/out` | The 11th file by name and every one after it |
+| `file name isn't allowed` | Control characters, invalid UTF-8, a blank name, or a name over 128 bytes |
+| `changed while it was being read` | The file was replaced or removed while Kandang collected it |
+| `/work/out isn't a directory` | The code replaced `/work/out` with something else |
+| `N more entries were dropped; only the first 100 are listed` | The list is capped at 100 names |
+| `more than 1000 entries in /work/out; the rest were not looked at` | Kandang looks at the first 1000 entries |
+
+The last two come as an item named `...`. If the code removes `/work/out`, `files` is empty and nothing is reported. Over MCP there's one more reason, for files past the 20 MiB a result carries. See [MCP](/docs/mcp#the-result).
+
+## Default chart style
+
+matplotlib charts get a house style with no code: a dark background, Inter, and a colorblind-checked palette in a fixed order. Bars are a bit narrower, and pies start at 12 o'clock with a thin gap between slices. Code that sets its own style, colors or sizes still wins.

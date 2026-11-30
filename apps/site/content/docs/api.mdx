@@ -84,7 +84,7 @@ A run that hits its timeout has `timedOut: true` and exit code 124, and `stderr`
 
 A run killed for memory has exit code 137, and `stderr` ends with `[kandang] stopped: the run went over its 1024 MiB memory limit`. When both happen, the timeout wins.
 
-Only top-level regular files in `/work/out` come back: at most 10, at most 15 MiB each, in name order. Kandang looks at the first 1000 entries and names at most 100 dropped ones. If the code removes `/work/out`, `files` is empty and nothing is reported.
+Only top-level regular files in `/work/out` come back: at most 10, at most 15 MiB each, in name order. Kandang looks at the first 1000 entries and names at most 100 dropped ones. If the code removes `/work/out`, `files` is empty and nothing is reported. The reasons are listed in [Files and charts](/docs/files-and-charts#why-a-file-didnt-come-back).
 
 ## How long a request takes [#timing]
 

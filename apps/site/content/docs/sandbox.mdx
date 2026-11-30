@@ -41,6 +41,8 @@ Every run gets its own gVisor sandbox: a user-space kernel that sits in front of
 
 Memory, pids, processes, timeouts and concurrency are [settings](/docs/self-hosting#settings), and these are the defaults. The rest are fixed.
 
+Charts get a default style. See [Files and charts](/docs/files-and-charts#default-chart-style).
+
 ## Inside a run
 
 | What | Value |
@@ -51,10 +53,6 @@ Memory, pids, processes, timeouts and concurrency are [settings](/docs/self-host
 | Arguments and stdin | None |
 | Hostname | `kandang` |
 | Writable | `/work`, `/tmp` and `/opt/mpl` |
-
-## Charts
-
-matplotlib charts get a house style with no code: a dark background, Inter, and a colorblind-checked palette in a fixed order. Bars are a bit narrower, and pies start at 12 o'clock with a thin gap between slices. Code that sets its own style, colors or sizes still wins.
 
 ## Measured on a Mac mini M4
 

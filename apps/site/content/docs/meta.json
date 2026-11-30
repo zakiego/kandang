@@ -2,7 +2,7 @@
   "title": "Docs",
   "pages": [
     "---Start---", "index", "quickstart",
-    "---Use it---", "api", "mcp", "sandbox",
+    "---Use it---", "api", "mcp", "files-and-charts", "sandbox",
     "---Run it---", "self-hosting",
     "---Project---", "changelog"
   ]
