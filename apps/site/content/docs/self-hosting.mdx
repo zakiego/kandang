@@ -127,35 +127,66 @@ sudo systemctl enable --now kandang
 
 The unit requires `nftables.service`. Enable nftables with an egress rule of your own (Kandang's is the `table inet kandang_egress` block in `deploy/machine-inside.sh`), or remove the `Requires=nftables.service` line if another firewall already covers it. On a host with a public address, also set `KANDANG_LISTEN=127.0.0.1:8080` in `/etc/kandang/kandang.conf`.
 
-## Settings
+## Change the settings [#settings]
 
 Every setting is a flag or an environment variable, and flags win. `kandang serve -h` lists them all.
 
-| Flag | Env | Default |
-| --- | --- | --- |
-| `-listen` | `KANDANG_LISTEN` | `:8080` |
-| `-token-file` | `KANDANG_TOKEN_FILE` | `/etc/kandang/token` |
-| `-runsc` | `KANDANG_RUNSC` | `runsc` |
-| `-rootfs` | `KANDANG_ROOTFS` | `/var/lib/kandang/rootfs` |
-| `-state-dir` | `KANDANG_STATE_DIR` | `/var/lib/kandang/state` |
-| `-cgroup-root` | `KANDANG_CGROUP_ROOT` | `/sys/fs/cgroup` |
-| `-max-running` | `KANDANG_MAX_RUNNING` | `2` |
-| `-max-waiting` | `KANDANG_MAX_WAITING` | `10` |
-| `-memory-mb` | `KANDANG_MEMORY_MB` | `1024` |
-| `-pids` | `KANDANG_PIDS` | `256` |
-| `-procs` | `KANDANG_PROCS` | `64` |
-| `-default-timeout-sec` | `KANDANG_DEFAULT_TIMEOUT_SEC` | `60` |
-| `-max-timeout-sec` | `KANDANG_MAX_TIMEOUT_SEC` | `300` |
+| Flag | Env | Default | What it does |
+| --- | --- | --- | --- |
+| `-listen` | `KANDANG_LISTEN` | `:8080` | Address to listen on |
+| `-token-file` | `KANDANG_TOKEN_FILE` | `/etc/kandang/token` | File holding the bearer token. Must be mode 0600 or stricter and at least 32 characters |
+| `-runsc` | `KANDANG_RUNSC` | `runsc` | Path to the `runsc` binary |
+| `-rootfs` | `KANDANG_ROOTFS` | `/var/lib/kandang/rootfs` | Unpacked sandbox image, mounted read-only |
+| `-state-dir` | `KANDANG_STATE_DIR` | `/var/lib/kandang/state` | runsc state and per-run dirs |
+| `-cgroup-root` | `KANDANG_CGROUP_ROOT` | `/sys/fs/cgroup` | cgroup v2 mount |
+| `-max-running` | `KANDANG_MAX_RUNNING` | `2` | Runs at once. At least 1 |
+| `-max-waiting` | `KANDANG_MAX_WAITING` | `10` | Runs waiting for a slot before `429`. 0 or more |
+| `-memory-mb` | `KANDANG_MEMORY_MB` | `1024` | Memory per run in MiB, no swap. At least 64 |
+| `-pids` | `KANDANG_PIDS` | `256` | `pids.max` per run, gVisor threads included. At least 32 |
+| `-procs` | `KANDANG_PROCS` | `64` | Processes per run inside the sandbox. From 1 to half of `-pids` |
+| `-default-timeout-sec` | `KANDANG_DEFAULT_TIMEOUT_SEC` | `60` | Timeout when a run doesn't set one. Above 0, at most the maximum |
+| `-max-timeout-sec` | `KANDANG_MAX_TIMEOUT_SEC` | `300` | Largest timeout a run may ask for |
 
-The systemd unit reads overrides from `/etc/kandang/kandang.conf`, one `KEY=value` per line, when it exists.
+The four paths must be absolute. The systemd unit reads overrides from `/etc/kandang/kandang.conf`, one `KEY=value` per line, when it exists.
 
-## Commands
+Sizing: the machine needs `max-running` times `memory-mb`, plus about 1 GB, and one CPU per run. The unit caps Kandang's own memory at 768 MB (`MemoryMax`, with `GOMEMLIMIT=600MiB`), which fits 2 large requests at once. Raise both in the unit when you raise `max-running`.
+
+Fixed, not settings: one CPU per run, 256 MiB `/tmp`, 512 MiB `/work`, and every request and output limit.
+
+The unit and `deploy/deploy.sh` assume the default port and paths. If you change `KANDANG_LISTEN`, `KANDANG_STATE_DIR`, `KANDANG_ROOTFS` or `KANDANG_CGROUP_ROOT`, change them there too.
+
+To change a setting in the OrbStack machine, write the file and restart the service:
+
+```bash
+orb -m kandang -u root bash -c 'cat > /etc/kandang/kandang.conf && systemctl restart kandang' <<'EOF'
+KANDANG_MAX_WAITING=20
+EOF
+```
+
+This replaces the whole file, so list every setting you've changed, not only the new one.
+
+## Run the kandang command [#commands]
 
 ```bash
 kandang serve     # start the HTTP server
 kandang check     # verify runsc, cgroup v2, the rootfs and the token file (writes nothing)
 kandang version   # print the version
 ```
+
+In the OrbStack machine the binary is `/opt/kandang/bin/kandang` and isn't on `PATH`:
+
+```bash
+orb -m kandang -u root /opt/kandang/bin/kandang check
+```
+
+```text
+ok    runsc    release-20261123.2
+ok    cgroup   /sys/fs/cgroup has memory, pids, cpu
+ok    rootfs   /var/lib/kandang/rootfs
+ok    token    /etc/kandang/token (0600)
+```
+
+It exits 0 when every line is `ok` and 1 otherwise. The service runs it before every start. It takes the same flags as `serve`. Run by hand, it reads flags and the environment, not `/etc/kandang/kandang.conf`. `kandang version` also answers to `--version` and `-v`. When a line says `FAIL`, see [Troubleshooting](/docs/troubleshooting#kandang-check-fails).
 
 ## Security and the token
 
