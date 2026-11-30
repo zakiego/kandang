@@ -36,6 +36,7 @@ bash scripts/check-style.sh               # writing rules (pnpm check:style)
 bash scripts/check-style.test.sh          # the style check's self-test
 node scripts/release.ts check             # changelog and version agree
 node scripts/release.ts suggest           # the next bump, read from Unreleased
+bash scripts/docs-screenshots.sh           # remake the docs images in a throwaway OrbStack machine
 ```
 
 CI (`.github/workflows/ci.yml`) runs the server, site and style checks on every push and PR.
