@@ -188,6 +188,70 @@ ok    token    /etc/kandang/token (0600)
 
 It exits 0 when every line is `ok` and 1 otherwise. The service runs it before every start. It takes the same flags as `serve`. Run by hand, it reads flags and the environment, not `/etc/kandang/kandang.conf`. `kandang version` also answers to `--version` and `-v`. When a line says `FAIL`, see [Troubleshooting](/docs/troubleshooting#kandang-check-fails).
 
+## Read the logs
+
+```bash
+orb -m kandang -u root journalctl -u kandang.service -f
+```
+
+On Linux, run the same `journalctl` command with `sudo`. There's one JSON line per run: its id, language, exit code, duration, peak memory and file counts. The code, the files and the output are never logged. An `internal` error names a run id, so search the log for it.
+
+## Upgrade Kandang
+
+```bash
+git pull
+deploy/machine-setup.sh      # the unit and the firewall rule
+deploy/deploy.sh             # the binary and the image, then a restart
+```
+
+Run both, in that order: `deploy.sh` alone doesn't pick up a changed unit or firewall rule. The restart stops any run in flight, and its client sees a dropped connection. The service is enabled, so it comes back when the machine starts, and leftovers from a crash are removed at the next start.
+
+Neither script upgrades `runsc` once it's installed. It comes from gVisor's apt repo, so apt can upgrade it. This command isn't part of the scripts and hasn't been tested:
+
+```bash
+orb -m kandang -u root bash -c 'apt-get update && apt-get install -y --only-upgrade runsc && systemctl restart kandang'
+```
+
+## Roll back
+
+`deploy/deploy.sh` keeps the previous sandbox image, in a folder named `rootfs-` plus the deploy time. It doesn't keep the previous binary. Replace `rootfs-OLDER` and `OLDER-COMMIT` below with the ones you want.
+
+```bash
+# back to the previous image: list them, then point the link at the older one
+orb -m kandang -u root bash -c 'cd /var/lib/kandang && ls -d rootfs-2*Z'
+orb -m kandang -u root bash -c 'cd /var/lib/kandang && ln -sfn rootfs-OLDER rootfs.next && mv -T rootfs.next rootfs && systemctl restart kandang'
+
+# back to an older server: check out that commit and deploy again
+git checkout OLDER-COMMIT && deploy/deploy.sh
+```
+
+The first two lines repeat the swap `deploy.sh` does and haven't been run on their own.
+
+## Rotate the token
+
+```bash
+orb -m kandang -u root rm /etc/kandang/token
+deploy/machine-setup.sh
+orb -m kandang -u root systemctl restart kandang
+deploy/show-token.sh
+```
+
+`machine-setup.sh` makes a new token when the file is missing, but it doesn't restart the service. The old token works until the restart.
+
+## Change the image
+
+To add a Python package, edit `image/Dockerfile` and run `deploy/deploy.sh`. Keep `/usr/bin/python3`, `/bin/bash` and `/opt/mpl`, or `kandang check` fails, and keep the user with uid 10001 that runs the code. The three pip packages aren't pinned, so two builds can differ.
+
+## Remove Kandang
+
+On a Mac, delete the machine and everything in it:
+
+```bash
+orb delete kandang
+```
+
+On Linux, run `sudo systemctl disable --now kandang`, then remove `/etc/systemd/system/kandang.service`, `/opt/kandang`, `/var/lib/kandang` and `/etc/kandang`.
+
 ## Security and the token
 
 - One token guards the whole server. There are no scopes and no per-client tokens. The token file must be mode 0600 or stricter and hold at least 32 characters. It's read once at start, so restart the service after changing it. The token is never set through an environment variable.

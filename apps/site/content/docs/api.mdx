@@ -231,7 +231,7 @@ Errors have one shape:
 | 413 | `file_too_large` | One input file is over 15 MiB after decoding | Shrink or split the file |
 | 413 | `files_too_large` | The input files add up to more than 50 MiB | Send fewer files |
 | 429 | `busy` | Every run slot and waiting place is taken, or too many requests with a body over 1 MiB are in flight | Wait for `Retry-After` (10 s), then send it again |
-| 500 | `internal` | The run failed inside Kandang | The message has the run id. Search the server log for it |
+| 500 | `internal` | The run failed inside Kandang | The message has the run id. Search the [server log](/docs/self-hosting#read-the-logs) for it |
 | 503 | `not_ready` | `runsc` or the rootfs is missing | `GET /health` says which |
 
 `/mcp` adds three more in the same shape: 403 `forbidden_origin`, 405 `method_not_allowed` and 400 `unsupported_protocol_version`. See [MCP](/docs/mcp#errors).
