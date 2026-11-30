@@ -114,7 +114,7 @@ A 503 looks like this:
 
 `/health` needs no token, so anyone who can reach the port sees the versions. With the shipped systemd unit, a rootfs that is missing at start keeps the service down instead, because the unit runs `kandang check` first. Nothing answers until `deploy/deploy.sh` has run.
 
-## Errors
+## What an error means [#errors]
 
 Errors have one shape:
 
@@ -122,11 +122,33 @@ Errors have one shape:
 { "error": "<code>", "message": "..." }
 ```
 
-| Status | Codes |
-| --- | --- |
-| 400 | `invalid_json`, `invalid_language`, `invalid_code`, `invalid_timeout`, `invalid_file`, `too_many_files` |
-| 401 | `unauthorized` |
-| 413 | `body_too_large`, `code_too_large`, `file_too_large`, `files_too_large` |
-| 429 | `busy`, with a `Retry-After` header |
-| 500 | `internal`. The message carries the run id, and the details stay in the server log. |
-| 503 | `not_ready` |
+| Status | Code | When | What to do |
+| --- | --- | --- | --- |
+| 400 | `invalid_json` | The body isn't one JSON object, has an unknown field, has a wrong type (`"timeoutSec": "60"`), or has data after the object | Check the field names against the table above |
+| 400 | `invalid_language` | `language` is missing or isn't `python` or `bash` | Send one of the two |
+| 400 | `invalid_code` | `code` is missing, empty, only whitespace, or has a NUL byte | Send the program as a string |
+| 400 | `invalid_timeout` | `timeoutSec` is below 0.001 or above the server's maximum | Stay between 0.001 and 300 |
+| 400 | `too_many_files` | More than 20 input files | Zip them, or split the run |
+| 400 | `invalid_file` | A file name is empty, has `..` or control characters, is over 128 bytes or is used twice, or the content isn't valid base64 | The message names the file: `files[2].name: ...` |
+| 401 | `unauthorized` | The `Authorization` header is missing, isn't `Bearer`, or the token is wrong | Check the header and the token |
+| 404 | `not_found` | Any other path, and any other method on `/v1/runs` or `/health` | Only `/v1/runs`, `/health` and `/mcp` exist |
+| 413 | `body_too_large` | The request body is over 71,568,040 bytes (about 68 MiB). Checked before decoding | Send less in one run |
+| 413 | `code_too_large` | `code` is over 102,400 bytes | Move data out of the code and into a file |
+| 413 | `file_too_large` | One input file is over 15 MiB after decoding | Shrink or split the file |
+| 413 | `files_too_large` | The input files add up to more than 50 MiB | Send fewer files |
+| 429 | `busy` | Every run slot and waiting place is taken, or too many requests with a body over 1 MiB are in flight | Wait for `Retry-After` (10 s), then send it again |
+| 500 | `internal` | The run failed inside Kandang | The message has the run id. Search the server log for it |
+| 503 | `not_ready` | `runsc` or the rootfs is missing | `GET /health` says which |
+
+`/mcp` adds three more in the same shape: 403 `forbidden_origin`, 405 `method_not_allowed` and 400 `unsupported_protocol_version`. See [MCP](/docs/mcp#errors).
+
+Checks run in this order: token, sandbox ready, body size, JSON, fields, queue. So a bad request to a server that isn't ready gets 503, not 400.
+
+Four real bodies:
+
+```json
+{ "error": "unauthorized", "message": "missing or wrong bearer token" }
+{ "error": "invalid_timeout", "message": "timeoutSec must be at least 0.001 and at most 300" }
+{ "error": "busy", "message": "every run slot and waiting place is taken; try again shortly" }
+{ "error": "not_ready", "message": "the sandbox isn't ready (runsc or the rootfs is missing); see GET /health" }
+```
