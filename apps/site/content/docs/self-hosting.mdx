@@ -93,7 +93,7 @@ The scripts in `deploy/` only target OrbStack. On a plain Linux host you do the 
 Use a host or VM that does nothing else. Kandang runs as root and creates cgroups under `/sys/fs/cgroup/kandang`.
 
 <Callout type="warn" title="Don't run machine-inside.sh on a shared host">
-  `deploy/machine-inside.sh` replaces the host's whole nftables ruleset. Rules from Docker, ufw or firewalld are gone after it runs. It's written for a machine that only runs Kandang.
+  `deploy/machine-inside.sh` replaces the host's whole nftables ruleset. Rules from Docker, ufw or firewalld are gone after it runs. It's written for a machine that only runs Kandang. Starting `nftables.service` with the stock `/etc/nftables.conf` flushes the ruleset too.
 </Callout>
 
 You need Linux with cgroup v2 and the `memory`, `pids` and `cpu` controllers, [`runsc`](https://gvisor.dev/docs/user_guide/install/) on `PATH`, nftables, uid and gid 10001 free, and Go and Docker on the machine you build on.
@@ -126,6 +126,15 @@ sudo chmod 0711 /var/lib/kandang
 sudo sh -c 'umask 077; head -c 32 /dev/urandom | base64 | tr "+/" "-_" | tr -d "=\n" > /etc/kandang/token'
 ```
 
+Set up nftables before the unit. `deploy/kandang.service` has `Requires=nftables.service`, so starting Kandang starts nftables too. On Debian and Ubuntu the packaged `/etc/nftables.conf` starts with `flush ruleset`, which removes Docker's rules (including the ones from the build above). Write your own `/etc/nftables.conf` with Kandang's `table inet kandang_egress` block from `deploy/machine-inside.sh`, and leave out `flush ruleset` if the host has other rules. Then enable it:
+
+```bash
+sudo nft -c -f /etc/nftables.conf
+sudo systemctl enable --now nftables
+```
+
+If another firewall already covers egress, remove the `Requires=nftables.service` line from `deploy/kandang.service` before you install it instead.
+
 Check, then install and start the unit:
 
 ```bash
@@ -135,7 +144,7 @@ sudo systemctl daemon-reload
 sudo systemctl enable --now kandang
 ```
 
-The unit requires `nftables.service`. Enable nftables with an egress rule of your own (Kandang's is the `table inet kandang_egress` block in `deploy/machine-inside.sh`), or remove the `Requires=nftables.service` line if another firewall already covers it. On a host with a public address, also set `KANDANG_LISTEN=127.0.0.1:8080` in `/etc/kandang/kandang.conf`.
+On a host with a public address, also set `KANDANG_LISTEN=127.0.0.1:8080` in `/etc/kandang/kandang.conf`.
 
 ## Change the settings [#settings]
 
