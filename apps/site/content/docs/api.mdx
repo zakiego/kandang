@@ -66,11 +66,25 @@ When the run happened, the answer is 200 whatever the exit code:
 }
 ```
 
-- `files` holds the top-level regular files the code left in `/work/out`, base64 encoded.
-- `filesDropped` lists what didn't come back (directories, symlinks, anything over the limits) with a reason.
-- A run that hits its timeout has `timedOut: true` and exit code 124.
-- A run killed for going over its memory has exit code 137, with a note at the end of `stderr`.
-- stdout and stderr keep their first and last bytes, with a marker in the middle that says how much was cut.
+| Field | Type | Notes |
+| --- | --- | --- |
+| `exitCode` | integer | The program's exit code. 124 on a timeout, 137 when killed for memory. |
+| `timedOut` | boolean | `true` when the run hit its timeout. |
+| `durationMs` | integer | Wall time of the sandbox, from start to exit. The wait for a run slot isn't counted. |
+| `peakMemoryMb` | number | Peak memory of the whole sandbox in MiB, one decimal. gVisor's own memory is included. 0 on a kernel without `memory.peak`. |
+| `stdout`, `stderr` | string | At most 32 KiB each. A longer stream keeps its first and last bytes. Bytes that aren't UTF-8 are replaced, so write binary data to `/work/out` instead of printing it. |
+| `stdoutTruncated`, `stderrTruncated` | boolean | `true` when the middle was cut. The cut reads `[... kandang cut N bytes here ...]`. |
+| `files` | array | Always present, `[]` when there are none. Sorted by name. |
+| `files[].name` | string | The file's name in `/work/out`. |
+| `files[].size` | integer | Bytes, before base64. |
+| `files[].content` | string | Standard base64. |
+| `filesDropped` | array | Left out when nothing was dropped. Each item is `{ "name", "reason" }`. |
+
+A run that hits its timeout has `timedOut: true` and exit code 124, and `stderr` ends with `[kandang] stopped: the run hit its 1m0s timeout`. The time is printed Go's way, so 60 s reads `1m0s` and 5 s reads `5s`.
+
+A run killed for memory has exit code 137, and `stderr` ends with `[kandang] stopped: the run went over its 1024 MiB memory limit`. When both happen, the timeout wins.
+
+Only top-level regular files in `/work/out` come back: at most 10, at most 15 MiB each, in name order. Kandang looks at the first 1000 entries and names at most 100 dropped ones. If the code removes `/work/out`, `files` is empty and nothing is reported.
 
 ## Health
 
