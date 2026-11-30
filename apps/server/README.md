@@ -33,8 +33,10 @@ The systemd unit reads overrides from `/etc/kandang/kandang.conf` (one `KEY=valu
 No auth. 200 when runs can start, 503 when `runsc` or the rootfs is missing.
 
 ```json
-{"ok": true, "version": "v0.1.0", "runsc": "release-20261116.0", "rootfs": "ok", "queue": {"running": 0, "waiting": 0}}
+{"ok": true, "version": "43940c9", "runsc": "release-20261116.0", "rootfs": "ok", "queue": {"running": 0, "waiting": 0}}
 ```
+
+`version` is a release tag, or a commit hash before the first release.
 
 ### `POST /v1/runs`
 
@@ -50,7 +52,7 @@ Needs `Authorization: Bearer <token>`. The token is read from the token file at 
 ```
 
 - `language` is `python` or `bash`. The code is written to `/work/main.py` or `/work/main.sh` and run with `python3` or `bash`, with `/work` as the working directory.
-- Input files land in `/work/in`. Names are cut to their basename; `..`, empty names, control characters and names over 128 bytes are rejected.
+- Input files land in `/work/in`. Names are cut to their basename; `..`, empty names, control characters and names over 128 bytes are rejected. Two files can't share a basename. Any field other than `language`, `code`, `files` and `timeoutSec` is rejected with `invalid_json`.
 - Top-level regular files the code leaves in `/work/out` come back. Directories, symlinks and anything over the limits are listed in `filesDropped` with a reason. Only the first 1000 entries of `/work/out` are looked at and at most 100 dropped names are listed; a note at the end says how many more there were.
 
 The answer, when the run itself happened (whatever its exit code):
@@ -64,7 +66,7 @@ The answer, when the run itself happened (whatever its exit code):
 }
 ```
 
-- A run that hits its timeout reports `timedOut: true` and exit code 124.
+- A run that hits its timeout reports `timedOut: true` and exit code 124, with a note at the end of `stderr`.
 - A run killed for going over its memory reports exit code 137, with a note at the end of `stderr`.
 - stdout and stderr keep their first and last bytes, with a marker in the middle saying how much was cut.
 
@@ -74,14 +76,17 @@ Errors are `{"error": "<code>", "message": "..."}`:
 |---|---|
 | 400 | `invalid_json`, `invalid_language`, `invalid_code`, `invalid_timeout`, `invalid_file`, `too_many_files` |
 | 401 | `unauthorized` |
+| 404 | `not_found` (any other path, or another method on `/v1/runs` or `/health`) |
 | 413 | `body_too_large`, `code_too_large`, `file_too_large`, `files_too_large` |
-| 429 | `busy` (with `Retry-After`) |
+| 429 | `busy` (with `Retry-After: 10`) |
 | 500 | `internal` (the message carries the run id; details stay in the log) |
 | 503 | `not_ready` |
 
+`/mcp` adds 403 `forbidden_origin`, 405 `method_not_allowed` and 400 `unsupported_protocol_version`.
+
 ### `POST /mcp`
 
-The same run as an MCP tool, for any MCP client: Streamable HTTP, stateless (one JSON-RPC message per request, a JSON reply, no sessions, no SSE), behind the same bearer token. It speaks MCP `2025-11-25`, `2025-06-18` and `2025-03-26`, and offers one tool, `run`, whose arguments are the `POST /v1/runs` body. The result's first block is the run as JSON without file contents. Each output file follows: PNG, JPEG, GIF and WebP as `image` content (only when the bytes really are one), everything else as an embedded `resource` at `kandang://runs/<id>/out/<name>`, text as `text` and the rest as a base64 `blob`. One reply carries at most 20 MiB of files; the rest are listed in `filesDropped`. A non-zero exit, a timeout, bad arguments, a busy queue or a sandbox that isn't ready are `isError` results. Requests with an `Origin` header get 403, and `GET`/`DELETE` get 405.
+The same run as an MCP tool, for any MCP client: Streamable HTTP, stateless (one JSON-RPC message per request, a JSON reply, no sessions, no SSE), behind the same bearer token. It speaks MCP `2025-11-25`, `2025-06-18` and `2025-03-26`, and offers one tool, `run`, whose arguments are the `POST /v1/runs` body. The result's first block is the run as JSON without file contents. Each output file follows: PNG, JPEG, GIF and WebP as `image` content (only when the bytes really are one), everything else as an embedded `resource` at `kandang://runs/<id>/out/<name>`, text as `text` and the rest as a base64 `blob`. One reply carries at most 20 MiB of files; the rest are listed in `filesDropped`. A non-zero exit, a timeout, bad arguments, a busy queue or a sandbox that isn't ready are `isError` results. Problems caught before the JSON-RPC message is read are plain HTTP errors in the `{error, message}` shape: 401, 403, 405, 413, the 429 for large requests, and 400 when `MCP-Protocol-Version` names another version. Requests with an `Origin` header get 403, and `GET`/`DELETE` get 405.
 
 There are no other endpoints.
 
@@ -113,7 +118,7 @@ There are no other endpoints.
 3. It writes the OCI `config.json`: the shared rootfs read-only, tmpfs `/tmp`, the run's dir at `/work`, uid and gid 10001, no capabilities, `noNewPrivileges`, its own pid, network, ipc, uts and mount namespaces, hostname `kandang`.
 4. It creates `/sys/fs/cgroup/kandang/<runID>` with the limits above and starts `runsc --ignore-cgroups --network=none --platform=systrap run` straight into that cgroup (`clone3` with `CLONE_INTO_CGROUP`), so the sandbox and everything it starts is capped from its first instruction.
 5. On timeout it kills the whole cgroup (`cgroup.kill`) and runs `runsc kill`.
-6. It reads `memory.peak` and the OOM count, kills the cgroup once more and waits until it is empty, and only then reads `/work/out` (through a root at the run's dir, so a symlink can't lead to a host file). The response is streamed, one file at a time. Then it always cleans up: `runsc delete --force`, `cgroup.kill`, rmdir the cgroup, unmount the tmpfs, remove the run dir. Whatever a crash left behind is swept at the next start.
+6. It reads `memory.peak` and the OOM count, kills the cgroup once more and waits until it is empty, and only then reads `/work/out` (through a root at the run's dir, so a symlink can't lead to a host file). Then it always cleans up: `runsc delete --force`, `cgroup.kill`, rmdir the cgroup, unmount the tmpfs, remove the run dir. The response is written after that, one file at a time, from memory. Whatever a crash left behind is swept at the next start.
 
 ## Tests
 
@@ -138,13 +143,14 @@ orb -m kandang-it -u root bash -c 'systemctl stop kandang && /root/kandang-it.te
 orb delete -f kandang-it
 ```
 
+While the machine is up, the Mac reaches it at `http://kandang-it.orb.local:8080`. With two machines up, `localhost:8080` reaches only one of them.
+
 ## Deploy
 
-Two scripts in `deploy/`, both run from the Mac:
+Three scripts in `deploy/`, all run from the Mac:
 
 1. `deploy/machine-setup.sh [machine]` creates the isolated machine (Debian 13, 3 GB, 2 CPUs) or brings an existing one up to date (it refuses an existing machine that isn't isolated). Inside it installs `runsc` from gVisor's signed apt repo, loads an nftables rule that drops outbound traffic to private, shared (100.64.0.0/10) and link-local ranges (replies to incoming connections, IPv6 neighbor discovery and DHCP renewals still pass), creates the `kandang` user (uid 10001, the sandbox uid) and the dirs, generates the bearer token in `/etc/kandang/token` (mode 0600, never printed) and installs `kandang.service`. Safe to run again.
 2. `deploy/deploy.sh [machine]` cross-compiles `kandang` for linux/arm64, builds `image/Dockerfile` with the Mac's Docker, exports a container to a tar and streams it into the machine through `orb -u root` (an isolated machine has no file sharing). It unpacks into a new `rootfs-<time>` dir, swaps the `rootfs` symlink in one rename, keeps the previous rootfs for a rollback, replaces the binary, restarts the service and prints `/health`. The image it built is removed afterwards.
-
-To give a client the token, run `deploy/show-token.sh [machine]` yourself in a terminal. It's the only thing that ever prints it.
+3. To give a client the token, run `deploy/show-token.sh [machine]` yourself in a terminal. It's the only thing that ever prints it.
 
 The service runs as root because it creates cgroups, mounts a tmpfs per run and starts `runsc`. The unit adds what hardening systemd allows without breaking `runsc` (`NoNewPrivileges`, `ProtectSystem=strict` with only `/var/lib/kandang/state` and `/sys/fs/cgroup` writable, `PrivateTmp`, `ProtectHome`, kernel module, log and clock protection, a memory cap for kandang itself). It needs `nftables.service`, so it doesn't run without the egress rule, and when it stops it kills any run cgroup that is still alive.
