@@ -30,6 +30,9 @@ The [quick start](/docs/quickstart) sets the two variables and goes on to send a
 
 ## How a run works
 
+{/* The site is dark only, so docs images have no light variant and no theme swap. */}
+![How a Kandang run works: your agent posts to /v1/runs, Kandang stages the files and a cgroup, gVisor runs the code with no network, Kandang collects the outputs and cleans up, and the agent gets the exit code, stdout, stderr and files back](/docs/architecture.svg)
+
 <Steps>
 <Step>
 
