@@ -5,13 +5,82 @@ description: Run Kandang on a Linux host with gVisor, or in an isolated OrbStack
 
 Kandang is one Go binary, `kandang`, that drives `runsc` directly. There's no Docker on the run path and no Docker socket anywhere. It runs on any Linux host with gVisor and cgroup v2. On a Mac it runs inside an isolated OrbStack machine that can't see the Mac's files.
 
-## Commands
+## What you need
+
+| You need | Why |
+| --- | --- |
+| An Apple silicon Mac | `deploy/deploy.sh` builds for linux/arm64 only |
+| [OrbStack](https://orbstack.dev), with its `orb` command | It runs the isolated Linux machine |
+| Docker (OrbStack's is fine) | It builds the sandbox image on the Mac. Nothing in the machine runs Docker |
+| Go, the version in `apps/server/go.mod` | It builds the `kandang` binary. An older Go downloads the right toolchain by itself |
+| git and this repo | `git clone https://github.com/zakiego/kandang && cd kandang`. The version in `/health` comes from `git describe` |
+| Internet during setup | The machine pulls `runsc` from gVisor's apt repo, and the image build pulls Alpine and three PyPI packages |
+
+The machine gets 3 GB of memory and 2 CPUs and takes about 1 GB of disk. Both scripts together took about three and a half minutes on a Mac mini M4.
+
+## Deploy on a Mac
+
+Three scripts in `deploy/`, all run from the Mac. Each takes an optional machine name (lowercase letters, digits and dashes) and uses `kandang` without one.
+
+<Steps>
+<Step>
+
+### Create the machine
 
 ```bash
-kandang serve     # start the HTTP server
-kandang check     # verify runsc, cgroup v2, the rootfs and the token file (writes nothing)
-kandang version   # print the version
+deploy/machine-setup.sh
 ```
+
+It creates an isolated OrbStack machine (Debian 13, 3 GB, 2 CPUs) or brings an existing one up to date. Inside, it installs `runsc` from gVisor's signed apt repo, drops outbound traffic to private and link-local ranges, creates the `kandang` user (uid 10001), generates the bearer token in `/etc/kandang/token` and installs `kandang.service`. It's safe to run again. It refuses an existing machine that isn't isolated.
+
+It ends with:
+
+```text
+machine-setup: done. Next: deploy/deploy.sh kandang
+```
+
+</Step>
+<Step>
+
+### Deploy the binary and the image
+
+```bash
+deploy/deploy.sh
+```
+
+It cross-compiles `kandang`, builds the sandbox image, streams it into the machine, swaps the rootfs in one rename (keeping the previous one for a rollback), restarts the service and prints `/health`.
+
+It ends with the `/health` response and one line:
+
+```text
+{"ok":true,"version":"43940c9","runsc":"release-20261123.2","rootfs":"ok","queue":{"running":0,"waiting":0}}
+deploy: kandang 43940c9 is live in kandang
+```
+
+</Step>
+<Step>
+
+### Get the token
+
+```bash
+deploy/show-token.sh
+```
+
+Run it yourself in a terminal. It's the only thing that ever prints the token, and it refuses to print into a pipe or a file.
+
+</Step>
+<Step>
+
+### Check it's up
+
+```bash
+curl -s http://kandang.orb.local:8080/health
+```
+
+From the Mac, the machine answers at its name plus `.orb.local`, port 8080. Use that name and not `localhost`: with two machines up, `localhost:8080` reaches only one of them. Next, [Quick start](/docs/quickstart) sends a first run.
+
+</Step>
+</Steps>
 
 ## Settings
 
@@ -35,45 +104,13 @@ Every setting is a flag or an environment variable, and flags win. `kandang serv
 
 The systemd unit reads overrides from `/etc/kandang/kandang.conf`, one `KEY=value` per line, when it exists.
 
-## Deploy on a Mac
-
-Two scripts in `deploy/`, both run from the Mac:
-
-<Steps>
-<Step>
-
-**Create the machine.**
+## Commands
 
 ```bash
-deploy/machine-setup.sh [machine]
+kandang serve     # start the HTTP server
+kandang check     # verify runsc, cgroup v2, the rootfs and the token file (writes nothing)
+kandang version   # print the version
 ```
-
-It creates an isolated OrbStack machine (Debian 13, 3 GB, 2 CPUs) or brings an existing one up to date. Inside, it installs `runsc` from gVisor's signed apt repo, drops outbound traffic to private and link-local ranges, creates the `kandang` user (uid 10001), generates the bearer token in `/etc/kandang/token` and installs `kandang.service`. It's safe to run again.
-
-</Step>
-<Step>
-
-**Deploy the binary and the image.**
-
-```bash
-deploy/deploy.sh [machine]
-```
-
-It cross-compiles `kandang`, builds the sandbox image, streams it into the machine, swaps the rootfs in one rename (keeping the previous one for a rollback), restarts the service and prints `/health`.
-
-</Step>
-<Step>
-
-**Hand the token to your client.**
-
-```bash
-deploy/show-token.sh [machine]
-```
-
-Run it yourself in a terminal. It's the only thing that ever prints the token.
-
-</Step>
-</Steps>
 
 ## Why it runs as root
 
