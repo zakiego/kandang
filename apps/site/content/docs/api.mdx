@@ -25,6 +25,87 @@ POST /v1/runs
 
 Send JSON as UTF-8. Kandang doesn't check `Content-Type`, but send `application/json`. Responses are `application/json` with `Cache-Control: no-store`.
 
+Each one sends `sales.csv` and `chart.py` from the [quick start](/docs/quickstart) and writes the returned files to disk.
+
+<Tabs items={["curl", "Python", "TypeScript"]}>
+<Tab value="curl">
+
+```bash
+jq -n --rawfile code chart.py --arg csv "$(base64 < sales.csv | tr -d '\n')" \
+  '{language: "python", code: $code, files: [{name: "sales.csv", content: $csv}]}' > body.json
+
+curl -s $KANDANG_URL/v1/runs \
+  -H "Authorization: Bearer $KANDANG_TOKEN" \
+  -H "Content-Type: application/json" \
+  --data-binary @body.json > response.json
+
+jq -r '.files[] | select(.name == "revenue.png") | .content' response.json | base64 --decode > revenue.png
+jq -r '.files[] | select(.name == "summary.csv") | .content' response.json | base64 --decode > summary.csv
+```
+
+</Tab>
+<Tab value="Python">
+
+Standard library only:
+
+```python
+import base64, json, os, pathlib, urllib.request
+
+url, token = os.environ["KANDANG_URL"], os.environ["KANDANG_TOKEN"]
+body = {
+    "language": "python",
+    "code": pathlib.Path("chart.py").read_text(),
+    "files": [{"name": "sales.csv", "content": base64.b64encode(pathlib.Path("sales.csv").read_bytes()).decode()}],
+}
+req = urllib.request.Request(
+    f"{url}/v1/runs",
+    data=json.dumps(body).encode(),
+    headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
+)
+with urllib.request.urlopen(req, timeout=120) as res:
+    run = json.load(res)
+print(run["exitCode"], run["stdout"], run["stderr"])
+for f in run["files"]:
+    pathlib.Path(f["name"]).write_bytes(base64.b64decode(f["content"]))
+```
+
+</Tab>
+<Tab value="TypeScript">
+
+Node built-ins only:
+
+```ts
+import { readFile, writeFile } from "node:fs/promises"
+
+const url = process.env.KANDANG_URL
+const token = process.env.KANDANG_TOKEN
+
+const res = await fetch(`${url}/v1/runs`, {
+  method: "POST",
+  headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+  body: JSON.stringify({
+    language: "python",
+    code: await readFile("chart.py", "utf8"),
+    files: [{ name: "sales.csv", content: (await readFile("sales.csv")).toString("base64") }],
+  }),
+  signal: AbortSignal.timeout(120_000),
+})
+if (!res.ok) {
+  const err = await res.json()
+  throw new Error(`${res.status} ${err.error}: ${err.message}`)
+}
+const run = await res.json()
+console.log(run.exitCode, run.stdout, run.stderr)
+for (const f of run.files) await writeFile(f.name, Buffer.from(f.content, "base64"))
+```
+
+</Tab>
+</Tabs>
+
+The 120 s client timeout fits this run. For long runs, see [how long a request takes](/docs/api#timing).
+
+The request body itself:
+
 ```json
 {
   "language": "python",
