@@ -1,0 +1,169 @@
+---
+title: Quick start
+description: Send your first run and get a chart back.
+---
+
+You need a running Kandang and its token. If you don't have one yet, [Self-hosting](/docs/self-hosting) takes about four minutes on a Mac. The commands below also use `curl` and `jq`.
+
+## Before you start
+
+Two shell variables are used on every page of these docs.
+
+```bash
+export KANDANG_URL=http://kandang.orb.local:8080
+```
+
+`kandang` is the OrbStack machine's name. If you gave the deploy scripts another name, use that name in front of `.orb.local`. This address only works on the Mac that runs OrbStack. To let an agent on another computer reach Kandang, put your own reverse proxy or tunnel with TLS in front of it. Kandang speaks plain HTTP and should never face the internet directly.
+
+```bash
+deploy/show-token.sh     # prints the token, in a terminal only
+read -rs KANDANG_TOKEN   # paste it and press Enter. Nothing is echoed or saved to shell history
+export KANDANG_TOKEN
+```
+
+`show-token.sh` refuses to print into a pipe, so `$(deploy/show-token.sh)` doesn't work. `export KANDANG_TOKEN=...` with the token pasted in works too, if you don't mind it in your shell history.
+
+## Check it's up
+
+```bash
+curl -s $KANDANG_URL/health
+```
+
+```json
+{"ok":true,"version":"43940c9","runsc":"release-20261123.2","rootfs":"ok","queue":{"running":0,"waiting":0}}
+```
+
+`version` is your build: a release tag, or a commit hash before the first release.
+
+## Run some code
+
+```bash
+curl -s $KANDANG_URL/v1/runs \
+  -H "Authorization: Bearer $KANDANG_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"language":"python","code":"print(sum(range(10)))"}'
+```
+
+```json
+{"exitCode":0,"timedOut":false,"durationMs":338,"peakMemoryMb":50.3,"stdout":"45\n","stderr":"","stdoutTruncated":false,"stderrTruncated":false,"files":[]}
+```
+
+`exitCode` is the program's own exit code. `stdout` is what it printed. `files` is empty because the code wrote nothing to `/work/out`.
+
+## Send a file, get a chart
+
+1. Save the sample data:
+
+   ```bash
+   cat > sales.csv <<'EOF'
+   month,region,rep,email,units,revenue
+   2026-01,North,Alice Example,alice@example.com,120,14400
+   2026-01,South,Bob Sample,bob@example.com,95,11400
+   2026-01,West,Carol Placeholder,carol@example.com,70,8400
+   2026-02,North,Alice Example,alice@example.com,135,16200
+   2026-02,South,Bob Sample,bob@example.com,88,10560
+   2026-02,West,Carol Placeholder,carol@example.com,92,11040
+   2026-03,North,Alice Example,alice@example.com,150,18000
+   2026-03,South,Bob Sample,bob@example.com,110,13200
+   2026-03,West,Carol Placeholder,carol@example.com,105,12600
+   2026-04,North,Alice Example,alice@example.com,142,17040
+   2026-04,South,Bob Sample,bob@example.com,126,15120
+   2026-04,West,Carol Placeholder,carol@example.com,118,14160
+   2026-05,North,Alice Example,alice@example.com,168,20160
+   2026-05,South,Bob Sample,bob@example.com,131,15720
+   2026-05,West,Carol Placeholder,carol@example.com,140,16800
+   2026-06,North,Alice Example,alice@example.com,181,21720
+   2026-06,South,Bob Sample,bob@example.com,149,17880
+   2026-06,West,Carol Placeholder,carol@example.com,157,18840
+   EOF
+   ```
+
+2. Save the code:
+
+   ```bash
+   cat > chart.py <<'EOF'
+   import pandas as pd
+   import matplotlib
+
+   matplotlib.use("Agg")
+   import matplotlib.pyplot as plt
+
+   df = pd.read_csv("/work/in/sales.csv")
+   by_month = df.pivot_table(index="month", columns="region", values="revenue", aggfunc="sum")
+
+   ax = by_month.plot(kind="bar", figsize=(8, 4.5))
+   ax.set_title("Revenue by region (made-up data)")
+   ax.set_xlabel("Month")
+   ax.set_ylabel("Revenue (USD)")
+   plt.tight_layout()
+   plt.savefig("/work/out/revenue.png", dpi=150)
+
+   by_month.to_csv("/work/out/summary.csv")
+   print(len(df), "rows")
+   print(by_month.sum().to_string())
+   EOF
+   ```
+
+3. Build the request. Files travel as base64 inside the JSON.
+
+   ```bash
+   jq -n --rawfile code chart.py --arg csv "$(base64 < sales.csv | tr -d '\n')" \
+     '{language: "python", code: $code, files: [{name: "sales.csv", content: $csv}]}' > body.json
+   ```
+
+4. Send it:
+
+   ```bash
+   curl -s $KANDANG_URL/v1/runs \
+     -H "Authorization: Bearer $KANDANG_TOKEN" \
+     -H "Content-Type: application/json" \
+     --data-binary @body.json > response.json
+   ```
+
+5. Read the response without the file contents:
+
+   ```bash
+   jq 'del(.files[].content)' response.json
+   ```
+
+   ```json
+   {
+     "exitCode": 0,
+     "timedOut": false,
+     "durationMs": 5748,
+     "peakMemoryMb": 221.9,
+     "stdout": "18 rows\nregion\nNorth    107520\nSouth     83880\nWest      81840\n",
+     "stderr": "",
+     "stdoutTruncated": false,
+     "stderrTruncated": false,
+     "files": [
+       { "name": "revenue.png", "size": 45376 },
+       { "name": "summary.csv", "size": 178 }
+     ]
+   }
+   ```
+
+6. Save the files:
+
+   ```bash
+   jq -r '.files[] | select(.name == "revenue.png") | .content' response.json | base64 --decode > revenue.png
+   jq -r '.files[] | select(.name == "summary.csv") | .content' response.json | base64 --decode > summary.csv
+   ```
+
+Open `revenue.png`. It's a bar chart in Kandang's default chart style, and the script has no styling code. The first chart after a deploy took about 6 s here and later ones about 3 s, most of it importing pandas and matplotlib.
+
+## When it doesn't work
+
+| You see | Why | Do this |
+| --- | --- | --- |
+| `curl` can't connect | The machine isn't running, or the name in `KANDANG_URL` is wrong | `orb list`, then check the name |
+| 401 `unauthorized` | `KANDANG_TOKEN` is empty or wrong in this shell | Export it again |
+| 429 `busy` | Every run slot and waiting place is taken | Wait 10 s (the `Retry-After` header) and send it again |
+| `"exitCode": 124` | The run hit its timeout | Send a larger `timeoutSec`, up to 300 |
+| `"exitCode": 137` | The run went over 1 GiB of memory | Use less data per run |
+
+## Next
+
+- [API](/docs/api): every field and every error.
+- [MCP](/docs/mcp): connect an MCP client to the `run` tool.
+- [Sandbox and limits](/docs/sandbox): what every run gets and where it stops.

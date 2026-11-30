@@ -1,4 +1,9 @@
 {
   "title": "Docs",
-  "pages": ["index", "api", "mcp", "sandbox", "self-hosting", "changelog"]
+  "pages": [
+    "---Start---", "index", "quickstart",
+    "---Use it---", "api", "mcp", "sandbox",
+    "---Run it---", "self-hosting",
+    "---Project---", "changelog"
+  ]
 }
