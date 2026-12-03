@@ -9,7 +9,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@ui-sdk/core": "0.1.0-beta.17",
+    "@ui-sdk/core": "0.1.0-beta.23",
     "@ui-sdk/react": "0.1.0-beta.17",
     "fumadocs-core": "16.19.7",
     "fumadocs-mdx": "15.6.4",
