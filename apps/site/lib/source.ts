@@ -5,6 +5,9 @@ import { defineDocs } from "fumadocs-mdx/macro"
 const docs = defineDocs({
   dir: "content/docs",
   docs: {
+    // fumadocs-mdx 16 loads pages lazily by default. The site is a static
+    // export, so load every page up front and keep page.data.body and toc.
+    async: false,
     schema: pageSchema,
     // llms.txt serves each page as Markdown, so keep the processed text.
     postprocess: { includeProcessedMarkdown: true },
