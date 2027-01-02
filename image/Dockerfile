@@ -10,7 +10,7 @@
 # Charts get a house style without any code: Inter (static TTFs, OFL, in
 # fonts/), the rc file at /opt/mpl/matplotlibrc (the runner copies /opt/mpl
 # into every run) and sitecustomize.py for the defaults an rc file can't hold.
-FROM alpine:3.24
+FROM alpine:3.25
 
 RUN apk add --no-cache \
       bash coreutils python3 \
